@@ -2,9 +2,10 @@ namespace PTL.Common.SessionTimeout;
 
 /// <summary>
 /// Configuration for the client-side inactivity warning shown by both web front-ends (see each
-/// app's <c>_SessionTimeoutWarning.cshtml</c>/<c>session-timeout.js</c>). Independent of the
-/// underlying sliding auth cookie and identity-provider token refresh - this is a UX/security layer
-/// on top of them, not a replacement.
+/// app's <c>_SessionTimeoutWarning.cshtml</c>/<c>session-timeout.js</c>). The auth cookie's
+/// server-side idle lifetime is derived from these values (see
+/// <see cref="SessionTimeoutServiceCollectionExtensions.CookieLifetime"/>), so an idle session ends
+/// even when the script never runs.
 /// </summary>
 public sealed class SessionTimeoutOptions
 {
