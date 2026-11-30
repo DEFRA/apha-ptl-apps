@@ -17,8 +17,8 @@ builder.AddPtlWebFrontEnd();
 builder.AddCidmAuthentication();
 builder.Services.AddPtlLoadTesting(builder.Configuration, "CIDM is bypassed by the email-only sign-in");
 builder.Services.AddScoped<ICidmExternalUserResolver, ExternalUserResolver>();
-// Client-side inactivity warning (see _SessionTimeoutWarning.cshtml/session-timeout.js), independent of the
-// sliding auth cookie and CIDM token refresh.
+// Client-side inactivity warning (see _SessionTimeoutWarning.cshtml/session-timeout.js); also sets the auth
+// cookie's server-side idle lifetime from the same SessionTimeout values.
 builder.Services.AddPtlSessionTimeout(builder.Configuration);
 builder.Services.AddScoped<IRazorViewRenderer, RazorViewRenderer>();
 builder.Services.AddScoped<ITabulationPdfService, TabulationPdfService>();

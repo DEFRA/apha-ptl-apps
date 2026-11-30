@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -37,6 +38,46 @@ public class SessionTimeoutServiceCollectionExtensionsTests
 
         Assert.Equal(TimeSpan.FromMinutes(20), options.InactivityWarningAfter);
         Assert.Equal(TimeSpan.FromMinutes(2), options.ExpireAfterWarning);
+    }
+
+    [Fact]
+    public void AddPtlSessionTimeout_WithoutASection_SetsCookieLifetimeToTwiceTheDefaultTimeout()
+    {
+        using var provider = Build([]);
+
+        var cookie = provider.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(CookieAuthenticationDefaults.AuthenticationScheme);
+
+        Assert.Equal(TimeSpan.FromMinutes(44), cookie.ExpireTimeSpan);
+    }
+
+    [Fact]
+    public void AddPtlSessionTimeout_SetsCookieLifetimeFromTheConfiguredDurations()
+    {
+        using var provider = Build(new()
+        {
+            ["SessionTimeout:InactivityWarningAfter"] = "00:10:00",
+            ["SessionTimeout:ExpireAfterWarning"] = "00:05:00"
+        });
+
+        var cookie = provider.GetRequiredService<IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(CookieAuthenticationDefaults.AuthenticationScheme);
+
+        Assert.Equal(TimeSpan.FromMinutes(30), cookie.ExpireTimeSpan);
+    }
+
+    [Fact]
+    public void CookieLifetime_IsNeverShorterThanTheClientSideTimeout()
+    {
+        var options = new SessionTimeoutOptions
+        {
+            InactivityWarningAfter = TimeSpan.FromMinutes(20),
+            ExpireAfterWarning = TimeSpan.FromMinutes(2)
+        };
+
+        var lifetime = SessionTimeoutServiceCollectionExtensions.CookieLifetime(options);
+
+        Assert.True(lifetime / 2 >= options.InactivityWarningAfter + options.ExpireAfterWarning);
     }
 
     [Fact]
