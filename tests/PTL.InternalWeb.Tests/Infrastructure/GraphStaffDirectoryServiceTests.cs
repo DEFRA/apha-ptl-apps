@@ -98,14 +98,41 @@ public class GraphStaffDirectoryServiceTests
     {
         var (service, handler, _) = Create();
 
-        await service.SearchAsync("dt2\\jsmith  Jane");
+        await service.SearchAsync("jsmith  Jane");
 
         Assert.Equal(
-            "(startsWith(onPremisesSamAccountName,'dt2') or startsWith(givenName,'dt2') or startsWith(surname,'dt2') or startsWith(displayName,'dt2') or startsWith(employeeId,'dt2')"
-            + " or startsWith(onPremisesSamAccountName,'jsmith') or startsWith(givenName,'jsmith') or startsWith(surname,'jsmith') or startsWith(displayName,'jsmith') or startsWith(employeeId,'jsmith')"
+            "(startsWith(onPremisesSamAccountName,'jsmith') or startsWith(givenName,'jsmith') or startsWith(surname,'jsmith') or startsWith(displayName,'jsmith') or startsWith(employeeId,'jsmith')"
             + " or startsWith(onPremisesSamAccountName,'Jane') or startsWith(givenName,'Jane') or startsWith(surname,'Jane') or startsWith(displayName,'Jane') or startsWith(employeeId,'Jane'))"
             + " and accountEnabled eq true",
             DecodedFilter(Assert.Single(handler.Requests)));
+    }
+
+    // Searching the domain as its own prefix returned every account starting "dt2", e.g. dt2 service accounts, with every username search.
+    [Theory]
+    [InlineData("dt2\\sh000137")]
+    [InlineData("demeter.local\\sh000137")]
+    [InlineData("\\sh000137")]
+    public async Task SearchAsync_DomainPrefixedUsername_SearchesTheAccountNameOnly(string searchTerm)
+    {
+        var (service, handler, _) = Create();
+
+        await service.SearchAsync(searchTerm);
+
+        Assert.Equal(
+            "(startsWith(onPremisesSamAccountName,'sh000137') or startsWith(givenName,'sh000137') or startsWith(surname,'sh000137') or startsWith(displayName,'sh000137') or startsWith(employeeId,'sh000137'))"
+            + " and accountEnabled eq true",
+            DecodedFilter(Assert.Single(handler.Requests)));
+    }
+
+    [Fact]
+    public async Task SearchAsync_DomainWithNoAccountName_ReturnsNothingWithoutCallingGraph()
+    {
+        var (service, handler, _) = Create();
+
+        var results = await service.SearchAsync("dt2\\");
+
+        Assert.Empty(results.Users);
+        Assert.Empty(handler.Requests);
     }
 
     [Fact]

@@ -8,9 +8,9 @@ namespace PTL.InternalWeb.Infrastructure;
 
 /// <summary>
 /// Staff directory search backed by Microsoft Graph (replaces legacy UserCreate.aspx's LDAP DirectorySearcher).
-/// Like legacy, the search text is split on spaces and backslashes and each piece is matched against the account
-/// name, first name, surname, display name and employee id (legacy's samaccountname, givenname, sn and cn, plus the
-/// employee id) - here as a prefix match. The username is built as "domain\account", lowercased, with the domain cut at its first '.', exactly as
+/// Like legacy, the search text is split on spaces and each piece is matched against the account name, first name,
+/// surname, display name and employee id (legacy's samaccountname, givenname, sn and cn, plus the employee id) - here
+/// as a prefix match. A "domain\account" piece is matched on the account name only. The username is built as "domain\account", lowercased, with the domain cut at its first '.', exactly as
 /// legacy and the sign-in resolver build it; a user with no on-premises account is listed as "demeter\employeeid", the
 /// form sign-in falls back to. Like legacy, every match is returned (Graph's pages are followed), up
 /// to a safety cap; when the cap is reached the result is flagged as truncated so the caller can say so.
@@ -80,9 +80,14 @@ public sealed class GraphStaffDirectoryService(IHttpClientFactory httpClientFact
         return await response.Content.ReadFromJsonAsync<GraphUserList>(cancellationToken);
     }
 
+    // A "domain\account" term is searched by its account name only. Legacy also searched the domain on its own, which
+    // was harmless with LDAP's exact match, but as a prefix match it returns every account whose name starts with the
+    // domain (such as dt2 service accounts) alongside the person searched for.
     private static List<string> ExtractTerms(string searchTerm) =>
         searchTerm
-            .Split([' ', '\t', '\\'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(t => t[(t.LastIndexOf('\\') + 1)..])
+            .Where(t => t.Length > 0)
             .Select(t => t.Length > MaxTermLength ? t[..MaxTermLength] : t)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Take(MaxTerms)
