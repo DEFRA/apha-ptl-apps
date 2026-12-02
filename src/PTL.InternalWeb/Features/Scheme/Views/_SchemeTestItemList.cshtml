@@ -71,11 +71,11 @@ else
                     <td class="govuk-table__cell govuk-!-width-one-quarter">
                         @if (i > 0)
                         {
-                            <button type="submit" class="govuk-link ptl-link-button" name="testCommand" value="@(Model.MoveUpCommand):@i">Up</button>
+                            <button type="submit" class="govuk-link ptl-link-button" name="testCommand" value="@(Model.MoveUpCommand):@i">Up<span class="govuk-visually-hidden"> @item.Name in @Model.Heading</span></button>
                         }
                         @if (i < Model.Items.Count - 1)
                         {
-                            <button type="submit" class="govuk-link ptl-link-button govuk-!-margin-left-2" name="testCommand" value="@(Model.MoveDownCommand):@i">Down</button>
+                            <button type="submit" class="govuk-link ptl-link-button govuk-!-margin-left-2" name="testCommand" value="@(Model.MoveDownCommand):@i">Down<span class="govuk-visually-hidden"> @item.Name in @Model.Heading</span></button>
                         }
                     </td>
                     <td class="govuk-table__cell">
@@ -87,7 +87,7 @@ else
                     @if (!previousYear)
                     {
                         <td class="govuk-table__cell govuk-!-width-one-quarter">
-                            <button type="submit" class="govuk-link ptl-link-button" name="testCommand" value="@(Model.RemoveCommand):@i">Remove</button>
+                            <button type="submit" class="govuk-link ptl-link-button" name="testCommand" value="@(Model.RemoveCommand):@i">Remove<span class="govuk-visually-hidden"> @item.Name from @Model.Heading</span></button>
                         </td>
                     }
                 </tr>

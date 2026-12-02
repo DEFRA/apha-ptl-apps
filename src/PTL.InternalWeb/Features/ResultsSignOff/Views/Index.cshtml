@@ -25,13 +25,13 @@
         <details class="govuk-details">
             <summary class="govuk-details__summary" role="button">
                 <span class="govuk-details__summary-text">
-                    @scheme.DistributionTitle
+                    @scheme.DistributionTitle<span class="govuk-visually-hidden">, @month.Title</span>
                 </span>
             </summary>
             <div class="govuk-details__text">
-                <section class="ptl-table-scroll" aria-label="Tabulations for @scheme.DistributionTitle">
+                <section class="ptl-table-scroll" aria-label="Tabulations for @scheme.DistributionTitle, @month.Title">
                     <table class="govuk-table">
-                        <caption class="govuk-table__caption govuk-visually-hidden">Tabulations for @scheme.DistributionTitle</caption>
+                        <caption class="govuk-table__caption govuk-visually-hidden">Tabulations for @scheme.DistributionTitle, @month.Title</caption>
                         <thead class="govuk-table__head">
                             <tr class="govuk-table__row">
                                 <th scope="col" class="govuk-table__header">Tabulation Name</th>

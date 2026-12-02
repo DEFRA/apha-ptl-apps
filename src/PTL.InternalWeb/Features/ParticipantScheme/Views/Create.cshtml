@@ -54,7 +54,7 @@
                         <td class="govuk-table__cell">@scheme.CurrentIdentifier</td>
                         <td class="govuk-table__cell">@scheme.CurrentName</td>
                         <td class="govuk-table__cell">
-                            <a class="govuk-link" asp-action="Create" asp-route-contractId="@Model.ContractId" asp-route-customerId="@Model.CustomerId" asp-route-participantId="@Model.ParticipantId" asp-route-schemeId="@scheme.CurrentSchemeId">Select</a>
+                            <a class="govuk-link" asp-action="Create" asp-route-contractId="@Model.ContractId" asp-route-customerId="@Model.CustomerId" asp-route-participantId="@Model.ParticipantId" asp-route-schemeId="@scheme.CurrentSchemeId">Select<span class="govuk-visually-hidden"> @scheme.CurrentIdentifier @scheme.CurrentName</span></a>
                         </td>
                     </tr>
                 }

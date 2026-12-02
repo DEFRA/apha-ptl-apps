@@ -281,7 +281,7 @@ public partial class SystemAdministrationRouteSmokeTests : IClassFixture<WebAppl
         // govuk-link elements on every page.
         Assert.Contains("govuk-button--secondary govuk-!-margin-bottom-0\" data-module=\"govuk-button\" type=\"submit\">Save</button>", body, StringComparison.Ordinal);
         Assert.DoesNotContain("govuk-button--secondary govuk-!-margin-bottom-0\" data-module=\"govuk-button\" href=", body, StringComparison.Ordinal);
-        Assert.Matches($"<button form=\"postagePriceViewForm\" name=\"editId\" value=\"{otherPostageId}\"[^>]*type=\"submit\">Edit</button>", body);
+        Assert.Matches($"<button form=\"postagePriceViewForm\" name=\"editId\" value=\"{otherPostageId}\"[^>]*type=\"submit\">Edit<span class=\"govuk-visually-hidden\"> Courier</span></button>", body);
         Assert.Matches("<button form=\"postagePriceViewForm\"[^>]*type=\"submit\">Cancel</button>", body);
         Assert.Matches("<form id=\"postagePriceViewForm\" method=\"get\" action=\"/SystemAdministration/PostagePricingPlan\">\\s*<input type=\"hidden\" name=\"yearId\" value=\"2026\" />", body);
         Assert.DoesNotContain(">Edit</a>", body, StringComparison.Ordinal);

@@ -131,11 +131,13 @@
 
     <hr />
 
-    <h2 class="govuk-heading-m">Add a country</h2>
+    <h2 class="govuk-heading-m" id="add-country-heading">Add a country</h2>
 
+    <div role="group" aria-labelledby="add-country-heading">
     <govuk-input asp-for="Add.Country" label="Name" maxlength="50" input-class="govuk-input govuk-input--width-20" />
     <govuk-select asp-for="Add.CountryTypeId" label="Country Type" asp-items="Model.CountryTypeOptions" />
-    <button class="govuk-button govuk-button--secondary" data-module="govuk-button" type="submit" formaction="@ButtonUrl(PendingListCommands.Add)">Add</button>
+    <button class="govuk-button govuk-button--secondary" data-module="govuk-button" type="submit" formaction="@ButtonUrl(PendingListCommands.Add)">Add<span class="govuk-visually-hidden"> country</span></button>
+    </div>
 
     <hr />
 
