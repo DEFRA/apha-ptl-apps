@@ -155,7 +155,7 @@ public class ResultsSignOffRenderTests(WebApplicationFactory<Program> rawFactory
 
         var html = MainContent(await GetAsync());
 
-        Assert.Contains("<section class=\"ptl-table-scroll\" aria-label=\"Tabulations for 17208/BA/PT0074 PM: Pasteurella\">", html, StringComparison.Ordinal);
+        Assert.Contains("<section class=\"ptl-table-scroll\" aria-label=\"Tabulations for 17208/BA/PT0074 PM: Pasteurella, June 2026\">", html, StringComparison.Ordinal);
     }
 
     [Theory]
