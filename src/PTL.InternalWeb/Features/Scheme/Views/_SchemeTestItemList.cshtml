@@ -4,13 +4,13 @@
     var previousYear = ViewData["IsPreviousYear"] is true;
 }
 
-<h4 class="govuk-heading-s">@Model.Heading</h4>
+<h4 class="govuk-heading-s" id="@(Model.PickerId)-heading">@Model.Heading</h4>
 
 @if (!Model.IsViewMode && !previousYear)
 {
     <div class="govuk-form-group">
         <div class="item-picker">
-            <select class="govuk-select govuk-!-width-one-quarter" id="@Model.PickerId" name="pick:@Model.AddCommand">
+            <select class="govuk-select govuk-!-width-one-quarter" id="@Model.PickerId" name="pick:@Model.AddCommand" aria-labelledby="@(Model.PickerId)-heading">
                 <option value="">- Please Select -</option>
                 @foreach (var option in Model.TypeOptions)
                 {
