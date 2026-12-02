@@ -186,10 +186,12 @@ public class GovUkPageSizeSelectorTagHelper(IUrlHelperFactory urlHelperFactory) 
         }
 
         var pageSizeName = WebUtility.HtmlEncode(Model.PageSizeParameter);
+        // Choosing a size reloads the page (WCAG 3.2.2), so screen readers are told before they use it.
         html.Append(CultureInfo.InvariantCulture, $"""
             <div class="govuk-form-group govuk-!-margin-bottom-0">
                 <label class="govuk-label" for="{pageSizeName}">Items per page</label>
-                <select class="govuk-select" id="{pageSizeName}" name="{pageSizeName}" data-ptl-auto-submit>
+                <span id="{pageSizeName}-hint" class="govuk-visually-hidden">The page updates when you choose a number</span>
+                <select class="govuk-select" id="{pageSizeName}" name="{pageSizeName}" aria-describedby="{pageSizeName}-hint" data-ptl-auto-submit>
             """);
         foreach (var size in PaginationModel.AvailablePageSizes)
         {

@@ -96,9 +96,11 @@
 }
 
 
+/* Wraps rather than overflowing when zoomed (WCAG 1.4.10); a single row whenever there is room. */
 .govuk-header__container {
   min-height: 56px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
 }
 
@@ -106,6 +108,7 @@
    govuk-service-navigation section - pushed to the right edge via margin-left: auto. */
 .app-header__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   margin-left: auto;
 }
@@ -128,6 +131,16 @@
   text-decoration: underline;
 }
 
+/* GOV.UK focus style for the top-bar links/button: the black bar gives the 3:1 contrast (WCAG 1.4.11). */
+.app-header__help-link:focus,
+.app-header__actions .app-signout-button:focus {
+  outline: 3px solid transparent;
+  color: var(--govuk-focus-text-colour, #0b0c0c);
+  background-color: var(--govuk-focus-colour, #fd0);
+  box-shadow: 0 -2px var(--govuk-focus-colour, #fd0), 0 4px var(--govuk-focus-text-colour, #0b0c0c);
+  text-decoration: none;
+}
+
 .govuk-service-navigation__service-name img {
   height: 80px;
   width: auto;
@@ -145,25 +158,47 @@
    reading/tab order) is unchanged. */
 .govuk-service-navigation__container {
   width: 100%;
+  flex-wrap: wrap;
 }
 
 .govuk-service-navigation__wrapper {
   margin-left: auto;
 }
 
-/* Keep Lab Number/Signed in as/Sign out on one row rather than govuk-frontend's default wrap -
-   there are only ever 2-3 short items here, so there's always room. */
+/* Lab Number/Switch lab/Signed in as sit on one row when there is room, but wrap (and a long
+   name or email breaks) rather than overflowing the page when zoomed (WCAG 1.4.10). */
 .govuk-service-navigation__wrapper .govuk-service-navigation__list {
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   justify-content: flex-end;
 }
 
 .govuk-service-navigation__wrapper .govuk-service-navigation__item {
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* White only when not focused, so govuk-frontend's black-on-yellow focus text applies (as its own inverse header does). */
+.app-header__menu .govuk-service-navigation__toggle:not(:focus) {
+  color: #ffffff;
 }
 
 .app-header__menu .govuk-service-navigation__toggle {
-  color: #ffffff;
+  white-space: nowrap;
+}
+
+/* Below GOV.UK's tablet breakpoint the actions wrap under the service name, so drop the
+   right-push and the dividers (decorative, aria-hidden) that would otherwise sit at odd line ends. */
+@media (max-width: 40.0525em) {
+  .app-header__actions {
+    margin-left: 0;
+    column-gap: 15px;
+    row-gap: 10px;
+    padding-bottom: 10px;
+  }
+
+  .app-header__divider {
+    display: none;
+  }
 }
 
 .app-header__menu-panel {
@@ -222,17 +257,30 @@
   margin-bottom: 0;
 }
 
-.app-card:hover, .app-card:focus-within {
+.app-card:hover {
   background-color: var(--govuk-link-colour, #1d70b8);
 }
 
-.app-card:hover a, .app-card:hover p, .app-card:hover .govuk-heading-m,
-.app-card:focus-within a, .app-card:focus-within p, .app-card:focus-within .govuk-heading-m {
+.app-card:hover a, .app-card:hover p, .app-card:hover .govuk-heading-m {
   color: #ffffff;
 }
 
+/* GOV.UK focus pattern on the whole tile: the black ring keeps the yellow off the white page (WCAG 1.4.11).
+   Declared after :hover so it wins when a focused card is also hovered. */
 .app-card:focus-within {
-  outline: 3px solid #ffdd00;
+  background-color: var(--govuk-focus-colour, #fd0);
+  outline: 3px solid transparent; /* becomes a visible outline in forced-colours (High Contrast) mode */
+  box-shadow: 0 0 0 3px var(--govuk-focus-text-colour, #0b0c0c);
+}
+
+.app-card:focus-within a, .app-card:focus-within p, .app-card:focus-within .govuk-heading-m {
+  color: var(--govuk-focus-text-colour, #0b0c0c);
+}
+
+/* The tile is the focus indicator, so drop the link's own highlight to avoid a box inside a box. */
+.app-card-link--header:focus {
+  background-color: transparent;
+  box-shadow: none;
 }
 
 .app-card-link--header {

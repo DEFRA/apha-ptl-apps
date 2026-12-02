@@ -227,5 +227,8 @@ public class ParticipantSchemeFieldsRenderTests : IClassFixture<WebApplicationFa
         Assert.Matches("(?s)<noscript>.*?<button[^>]*type=\"submit\"[^>]*>Select Participant</button>.*?</noscript>", form);
         Assert.DoesNotContain("Select Participant", Regex.Replace(form, "(?s)<noscript>.*?</noscript>", string.Empty), StringComparison.Ordinal);
         Assert.Matches("(?s)getElementById\\('participantId'\\)\\.addEventListener\\('change'.*?this\\.form\\.submit\\(\\)", page);
+        // Screen readers are told the page updates before they choose (WCAG 3.2.2).
+        Assert.Contains("aria-describedby=\"participantId-hint\"", form, StringComparison.Ordinal);
+        Assert.Contains("<span id=\"participantId-hint\" class=\"govuk-visually-hidden\">The page updates when you choose a participant</span>", form, StringComparison.Ordinal);
     }
 }
