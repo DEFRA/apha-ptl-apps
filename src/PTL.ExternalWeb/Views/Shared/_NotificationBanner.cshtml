@@ -10,10 +10,7 @@
     var title = notification.Type switch
     {
         NotificationType.Success => "Success",
-        NotificationType.Information => "Information",
-        NotificationType.Warning => "Warning",
-        NotificationType.Error => "Error",
-        _ => "Information"
+        _ => "Important"
     };
 
     var bannerClass = notification.Type == NotificationType.Success
@@ -25,14 +22,14 @@
         : "region";
 }
 
-<div class="@bannerClass" role="@role" aria-labelledby="govuk-notification-banner-title" data-module="govuk-notification-banner">
+<div class="@bannerClass" role="@role" aria-labelledby="govuk-notification-banner-title govuk-notification-banner-message" data-module="govuk-notification-banner">
     <div class="govuk-notification-banner__header">
         <h2 class="govuk-notification-banner__title" id="govuk-notification-banner-title">
             @title
         </h2>
     </div>
     <div class="govuk-notification-banner__content">
-        <p class="govuk-notification-banner__heading">
+        <p class="govuk-notification-banner__heading" id="govuk-notification-banner-message">
             @notification.Message
         </p>
     </div>
