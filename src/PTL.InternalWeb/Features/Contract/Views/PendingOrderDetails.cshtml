@@ -28,7 +28,7 @@
 }
 else
 {
-    <p class="govuk-hint">Changing a month or the Import/Export Licence option saves that scheme straight away and updates the totals.</p>
+    <p id="pending-order-autosave-hint" class="govuk-hint">Changing a month or the Import/Export Licence option saves that scheme straight away and updates the totals.</p>
 
     <section class="ptl-table-scroll" aria-label="Schemes on this order">
         <table class="govuk-table ptl-pending-order-table">
@@ -68,7 +68,7 @@ else
                                     <div class="govuk-checkboxes__item">
                                         <input class="govuk-checkboxes__input ptl-autosubmit" type="checkbox" form="@formId"
                                                id="@(formId)-@month.Label" name="@(editable ? $"DistributionMonth{month.Label}" : null)" value="true"
-                                               checked="@month.Selected" disabled="@(!editable)" />
+                                               checked="@month.Selected" disabled="@(!editable)" aria-describedby="pending-order-autosave-hint" />
                                         <label class="govuk-label govuk-checkboxes__label" for="@(formId)-@month.Label">
                                             <span class="govuk-visually-hidden">@month.Label for @scheme.SchemeIdentifier@(month.AlreadyParticipating ? " (already participating)" : null)</span>
                                         </label>
@@ -85,7 +85,7 @@ else
                                 <div class="govuk-checkboxes__item">
                                     <input class="govuk-checkboxes__input ptl-autosubmit" type="checkbox" form="@formId"
                                            id="@(formId)-licence" name="ImportExportLicenceRequired" value="true"
-                                           checked="@scheme.ImportExportLicenceRequired" disabled="@scheme.IsRemoved" />
+                                           checked="@scheme.ImportExportLicenceRequired" disabled="@scheme.IsRemoved" aria-describedby="pending-order-autosave-hint" />
                                     <label class="govuk-label govuk-checkboxes__label" for="@(formId)-licence">
                                         <span class="govuk-visually-hidden">Import/Export Licence for @scheme.SchemeIdentifier</span>
                                     </label>

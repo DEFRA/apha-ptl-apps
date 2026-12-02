@@ -14,7 +14,9 @@
     <input type="hidden" name="customerId" value="@Model.CustomerId" />
     <div class="govuk-form-group">
         <label class="govuk-label" for="participantId">Participant</label>
-        <select class="govuk-select" id="participantId" name="participantId">
+        @* Choosing a participant reloads the page (WCAG 3.2.2), so screen readers are told before they use it. *@
+        <span id="participantId-hint" class="govuk-visually-hidden">The page updates when you choose a participant</span>
+        <select class="govuk-select" id="participantId" name="participantId" aria-describedby="participantId-hint">
             <option value="">Please select a Participant from the List</option>
             @foreach (var option in Model.ParticipantOptions)
             {
