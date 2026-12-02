@@ -36,7 +36,7 @@ else
                         <td class="govuk-table__cell@(removed ? " ptl-removed" : "")">@participant.FullName@(participant.HasOverride ? " - Has Override" : "")</td>
                         <td class="govuk-table__cell">@participant.NumberOfDistributions</td>
                         <td class="govuk-table__cell">
-                            <a class="govuk-link" asp-controller="ParticipantScheme" asp-action="Details" asp-route-id="@participant.ParticipantSchemeId">@(removed || items.IsReadOnly ? "View" : "View / Edit")</a>
+                            <a class="govuk-link" asp-controller="ParticipantScheme" asp-action="Details" asp-route-id="@participant.ParticipantSchemeId">@(removed || items.IsReadOnly ? "View" : "View / Edit")<span class="govuk-visually-hidden"> @participant.FullName</span></a>
                             @if (removed)
                             {
                                 <text> | </text>
@@ -53,7 +53,7 @@ else
                                         <input type="hidden" name="pending" value="@pendingId" />
                                     }
                                     @Html.AntiForgeryToken()
-                                    <button type="submit" class="govuk-link ptl-link-button">Remove</button>
+                                    <button type="submit" class="govuk-link ptl-link-button">Remove<span class="govuk-visually-hidden"> @participant.FullName</span></button>
                                 </form>
                             }
                         </td>

@@ -20,13 +20,15 @@ public static class SortableColumnHelpers
 
     public static IHtmlContent SortIndicator(string currentSortBy, string currentSortDir, string column)
     {
+        // Narrator ignores aria-sort, so the link text itself states the current state and what activating it does.
         if (currentSortBy != column)
         {
-            return HtmlString.Empty;
+            return new HtmlString("""<span class="govuk-visually-hidden">, select to sort ascending</span>""");
         }
 
         var arrow = currentSortDir == "asc" ? " \u25b2" : " \u25bc";
         var direction = currentSortDir == "asc" ? "ascending" : "descending";
-        return new HtmlString($"""<span aria-hidden="true">{arrow}</span><span class="govuk-visually-hidden">, sorted {direction}</span>""");
+        var nextDirection = currentSortDir == "asc" ? "descending" : "ascending";
+        return new HtmlString($"""<span aria-hidden="true">{arrow}</span><span class="govuk-visually-hidden">, sorted {direction}, select to sort {nextDirection}</span>""");
     }
 }

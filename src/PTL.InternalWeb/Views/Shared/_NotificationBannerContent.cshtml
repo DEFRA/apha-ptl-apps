@@ -1,0 +1,41 @@
+@using PTL.SharedUI.Notifications
+@model NotificationMessage
+@{
+    var title = Model.Type switch
+    {
+        NotificationType.Success => "Success",
+        _ => "Important"
+    };
+
+    var bannerClass = Model.Type == NotificationType.Success
+        ? "govuk-notification-banner govuk-notification-banner--success"
+        : "govuk-notification-banner";
+
+    var role = Model.Type is NotificationType.Success or NotificationType.Error
+        ? "alert"
+        : "region";
+
+    var details = ViewData["NotificationDetails"] as IReadOnlyCollection<string>;
+}
+
+<div class="@bannerClass" role="@role" aria-labelledby="govuk-notification-banner-title govuk-notification-banner-message" data-module="govuk-notification-banner">
+    <div class="govuk-notification-banner__header">
+        <h2 class="govuk-notification-banner__title" id="govuk-notification-banner-title">
+            @title
+        </h2>
+    </div>
+    <div class="govuk-notification-banner__content">
+        <p class="govuk-notification-banner__heading" id="govuk-notification-banner-message">
+            @Model.Message
+        </p>
+        @if (details is { Count: > 0 })
+        {
+            <ul class="govuk-list">
+                @foreach (var detail in details)
+                {
+                    <li>@detail</li>
+                }
+            </ul>
+        }
+    </div>
+</div>

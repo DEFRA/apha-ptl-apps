@@ -21,17 +21,17 @@
                     @if (t > 0)
                     {
                         <li class="govuk-summary-card__action">
-                            <button type="submit" class="govuk-link ptl-link-button" name="testCommand" value="move-test-up:@t" title="Move Test Up">Up</button>
+                            <button type="submit" class="govuk-link ptl-link-button" name="testCommand" value="move-test-up:@t" title="Move Test Up">Up<span class="govuk-visually-hidden"> test @test.TestType</span></button>
                         </li>
                     }
                     @if (t < Model.Tests.Count - 1)
                     {
                         <li class="govuk-summary-card__action">
-                            <button type="submit" class="govuk-link ptl-link-button" name="testCommand" value="move-test-down:@t" title="Move Test Down">Down</button>
+                            <button type="submit" class="govuk-link ptl-link-button" name="testCommand" value="move-test-down:@t" title="Move Test Down">Down<span class="govuk-visually-hidden"> test @test.TestType</span></button>
                         </li>
                     }
                     <li class="govuk-summary-card__action">
-                        <button type="submit" class="govuk-link ptl-link-button" name="testCommand" value="remove-test:@t">Remove Test</button>
+                        <button type="submit" class="govuk-link ptl-link-button" name="testCommand" value="remove-test:@t">Remove Test<span class="govuk-visually-hidden"> @test.TestType</span></button>
                     </li>
                 </ul>
             }
@@ -72,11 +72,11 @@
             @* Categories and their criteria exist only on assessment schemes. *@
             @if (Model.RequiresAssessment)
             {
-                <h4 class="govuk-heading-s">Categories</h4>
+                <h4 class="govuk-heading-s" id="addCategory@(t)-heading">Categories</h4>
                 @if (!Model.IsViewMode && !Model.IsPreviousYear)
                 {
                     <div class="govuk-form-group">
-                        <select class="govuk-select" id="addCategory@(t)" name="pick:add-category:@t">
+                        <select class="govuk-select" id="addCategory@(t)" name="pick:add-category:@t" aria-labelledby="addCategory@(t)-heading">
                             <option value="">- Please Select -</option>
                             @foreach (var option in Model.CategoryItemTypeOptions)
                             {
@@ -103,13 +103,13 @@
                             {
                                 if (c > 0)
                                 {
-                                    <button type="submit" class="govuk-link ptl-link-button govuk-!-margin-left-3" name="testCommand" value="move-category-up:@t:@c">Up</button>
+                                    <button type="submit" class="govuk-link ptl-link-button govuk-!-margin-left-3" name="testCommand" value="move-category-up:@t:@c">Up<span class="govuk-visually-hidden"> category @category.Name</span></button>
                                 }
                                 if (c < test.Categories.Count - 1)
                                 {
-                                    <button type="submit" class="govuk-link ptl-link-button govuk-!-margin-left-2" name="testCommand" value="move-category-down:@t:@c">Down</button>
+                                    <button type="submit" class="govuk-link ptl-link-button govuk-!-margin-left-2" name="testCommand" value="move-category-down:@t:@c">Down<span class="govuk-visually-hidden"> category @category.Name</span></button>
                                 }
-                                <button type="submit" class="govuk-link ptl-link-button govuk-!-margin-left-2" name="testCommand" value="remove-category:@t:@c">Remove</button>
+                                <button type="submit" class="govuk-link ptl-link-button govuk-!-margin-left-2" name="testCommand" value="remove-category:@t:@c">Remove<span class="govuk-visually-hidden"> category @category.Name</span></button>
                             }
                         </p>
                         <input type="hidden" asp-for="Tests[t].Categories[c].CategoryItemId" />

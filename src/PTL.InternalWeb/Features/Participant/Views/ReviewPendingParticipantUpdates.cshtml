@@ -36,7 +36,7 @@ else
                     <td class="govuk-table__cell">@update.LabCode</td>
                     <td class="govuk-table__cell">@update.LabName</td>
                     <td class="govuk-table__cell">
-                        <a class="govuk-link" asp-action="PendingParticipantUpdateDetails" asp-route-participantId="@update.ParticipantId">Details</a>
+                        <a class="govuk-link" asp-action="PendingParticipantUpdateDetails" asp-route-participantId="@update.ParticipantId">Details<span class="govuk-visually-hidden"> for @update.LabCode @update.LabName</span></a>
                     </td>
                 </tr>
             }

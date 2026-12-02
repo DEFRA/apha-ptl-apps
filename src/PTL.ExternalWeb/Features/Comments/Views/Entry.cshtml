@@ -23,7 +23,7 @@
 }
 
 <p class="govuk-body">Also provided to assist in your commentary are the full set of results with extra participant information, and additional sample information (if available).</p>
-<p class="govuk-body">To view a subset of the reports, un-tick several of the check boxes below and press the draw reports button.</p>
+<p class="govuk-body" id="entry-subset-instructions">To view a subset of the reports, un-tick several of the check boxes below and press the draw reports button.</p>
 
 <form method="post" asp-action="Entry" asp-route-schemeId="@Model.MonthlyDistributionSchemeId" novalidate>
     <input type="hidden" asp-for="MonthlyDistributionSchemeId" />

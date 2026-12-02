@@ -42,7 +42,7 @@ else
                            current-year scheme. *@
                         @if (scheme.CurrentSchemeId is { } currentSchemeId && currentSchemeId != Guid.Empty)
                         {
-                            <a class="govuk-link" asp-action="Details" asp-route-id="@currentSchemeId">Details</a>
+                            <a class="govuk-link" asp-action="Details" asp-route-id="@currentSchemeId">Details<span class="govuk-visually-hidden"> for @scheme.Identifier @scheme.Name, current year</span></a>
                         }
                     </td>
                     <td class="govuk-table__cell">
@@ -50,15 +50,15 @@ else
                            current one - when next year's scheme does not exist yet. *@
                         @if (scheme.NextSchemeId is { } nextSchemeId && nextSchemeId != Guid.Empty)
                         {
-                            <a class="govuk-link" asp-action="Details" asp-route-id="@nextSchemeId">Details</a>
+                            <a class="govuk-link" asp-action="Details" asp-route-id="@nextSchemeId">Details<span class="govuk-visually-hidden"> for @scheme.Identifier @scheme.Name, next year</span></a>
                         }
                         else if (scheme.RecentSchemeId is { } recentSchemeId && recentSchemeId != Guid.Empty)
                         {
-                            <a class="govuk-link" asp-action="Renew" asp-route-schemeId="@recentSchemeId">Renew</a>
+                            <a class="govuk-link" asp-action="Renew" asp-route-schemeId="@recentSchemeId">Renew<span class="govuk-visually-hidden"> @scheme.Identifier @scheme.Name</span></a>
                         }
                     </td>
                     <td class="govuk-table__cell">
-                        <a class="govuk-link" asp-action="History" asp-route-sharedId="@scheme.SharedId">View</a>
+                        <a class="govuk-link" asp-action="History" asp-route-sharedId="@scheme.SharedId">View<span class="govuk-visually-hidden"> history for @scheme.Identifier @scheme.Name</span></a>
                     </td>
                 </tr>
             }

@@ -43,13 +43,13 @@ else
                            current-year scheme - no Renew fallback on this screen. *@
                         @if (scheme.CurrentSchemeId is { } currentSchemeId && currentSchemeId != Guid.Empty)
                         {
-                            <a class="govuk-link" asp-action="PrintableScheme" asp-route-schemeId="@currentSchemeId">View</a>
+                            <a class="govuk-link" asp-action="PrintableScheme" asp-route-schemeId="@currentSchemeId">View<span class="govuk-visually-hidden"> @scheme.Identifier @scheme.Name, current year</span></a>
                         }
                     </td>
                     <td class="govuk-table__cell">
                         @if (scheme.NextSchemeId is { } nextSchemeId && nextSchemeId != Guid.Empty)
                         {
-                            <a class="govuk-link" asp-action="PrintableScheme" asp-route-schemeId="@nextSchemeId">View</a>
+                            <a class="govuk-link" asp-action="PrintableScheme" asp-route-schemeId="@nextSchemeId">View<span class="govuk-visually-hidden"> @scheme.Identifier @scheme.Name, next year</span></a>
                         }
                     </td>
                 </tr>
