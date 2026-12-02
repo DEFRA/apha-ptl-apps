@@ -167,7 +167,8 @@ public class TabulationRouteSmokeTests : IClassFixture<PtlExternalWebTestFactory
         var body = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("""Scheme code<span aria-hidden="true"> ▲</span><span class="govuk-visually-hidden">, sorted ascending</span>""", body, StringComparison.Ordinal);
+        Assert.Contains("""Scheme code<span aria-hidden="true"> ▲</span><span class="govuk-visually-hidden">, sorted ascending, select to sort descending</span>""", body, StringComparison.Ordinal);
+        Assert.Contains("""Scheme name<span class="govuk-visually-hidden">, select to sort ascending</span>""", body, StringComparison.Ordinal);
     }
 
     [Fact]
