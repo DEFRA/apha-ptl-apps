@@ -12,14 +12,7 @@
 {
     <h1 class="govuk-heading-l">Create user</h1>
 
-    <div class="govuk-notification-banner govuk-notification-banner--success" role="alert" aria-labelledby="govuk-notification-banner-title" data-module="govuk-notification-banner">
-        <div class="govuk-notification-banner__header">
-            <h2 class="govuk-notification-banner__title" id="govuk-notification-banner-title">Success</h2>
-        </div>
-        <div class="govuk-notification-banner__content">
-            <p class="govuk-notification-banner__heading">@Model.Message</p>
-        </div>
-    </div>
+    <partial name="_NotificationBannerContent" model="@(new NotificationMessage(NotificationType.Success, Model.Message!))" />
 
     <div class="govuk-button-group">
         <a class="govuk-button" draggable="false" data-module="govuk-button" asp-action="CreateUser">Create another user</a>

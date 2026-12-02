@@ -22,6 +22,10 @@
 
         textarea.dataset.ptlRichTextInitialised = 'true';
 
+        // TinyMCE names its iframe "Rich Text Area" and ignores the field's <label>, so pass the label text instead.
+        var fieldLabel = document.querySelector(`label[for="${textarea.id}"]`);
+        var fieldLabelText = fieldLabel ? fieldLabel.textContent.trim() : '';
+
         // Chrome/Firefox restore a textarea's own remembered value on a POST-triggered reload,
         // which wins over the server's freshly rendered value and leaves TinyMCE reading stale,
         // already-escaped text. data-ptl-server-value isn't subject to that restoration, so force
@@ -45,6 +49,7 @@
             statusbar: false,
             promotion: false,
             entity_encoding: 'named',
+            iframe_aria_text: fieldLabelText || 'Rich Text Area',
             encoding: 'xml',
             setup: function (editor) {
                 // Legacy SaveContent hook.

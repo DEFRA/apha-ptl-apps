@@ -76,8 +76,8 @@ public partial class OrderRouteSmokeTests : IClassFixture<PtlExternalWebTestFact
 
         // Code and name are sortable column links; nothing is sorted until one is clicked.
         Assert.Contains("aria-sort=\"none\"", body);
-        Assert.Contains(">Scheme code</a>", body);
-        Assert.Contains(">Scheme name</a>", body);
+        Assert.Contains(">Scheme code<span class=\"govuk-visually-hidden\">, select to sort ascending</span></a>", body);
+        Assert.Contains(">Scheme name<span class=\"govuk-visually-hidden\">, select to sort ascending</span></a>", body);
         Assert.DoesNotContain("aria-sort=\"ascending\"", body);
 
         Assert.Contains("&#xA3;100.00", body);
@@ -160,7 +160,7 @@ public partial class OrderRouteSmokeTests : IClassFixture<PtlExternalWebTestFact
         var chosen = await GetAsync(client, cookies, "/Order/Review?year=current&sort=code%7Cdesc%7Csummary");
 
         Assert.Contains("aria-sort=\"ascending\"", initial);
-        Assert.Contains(">Scheme code</a>", initial);
+        Assert.Contains(">Scheme code<span class=\"govuk-visually-hidden\">, select to sort ascending</span></a>", initial);
         Assert.Contains("aria-sort=\"descending\"", chosen);
         Assert.Matches("name=\"Sort\"\\s+value=\"code", chosen);
     }

@@ -32,7 +32,7 @@
                         <td class="govuk-table__cell">@order.CustomerName</td>
                         <td class="govuk-table__cell">@order.Year</td>
                         <td class="govuk-table__cell">
-                            <a class="govuk-link" asp-action="PendingOrderDetails" asp-route-pendingContractId="@order.PendingContractId">Details</a>
+                            <a class="govuk-link" asp-action="PendingOrderDetails" asp-route-pendingContractId="@order.PendingContractId">Details<span class="govuk-visually-hidden"> for @order.QalNumber @order.CustomerName, @order.Year</span></a>
                         </td>
                         <td class="govuk-table__cell">@order.OrderSubmitDate?.ToString("dd/MM/yyyy")</td>
                     </tr>

@@ -61,10 +61,10 @@ else
                     <td class="govuk-table__cell">@YearText(contract.YearId)</td>
                     <td class="govuk-table__cell">@contract.Suffix</td>
                     <td class="govuk-table__cell">
-                        <a class="govuk-link" asp-action="Details" asp-route-id="@contract.ContractId">Details</a>
+                        <a class="govuk-link" asp-action="Details" asp-route-id="@contract.ContractId">Details<span class="govuk-visually-hidden"> for contract @YearText(contract.YearId) @contract.Suffix</span></a>
                     </td>
                     <td class="govuk-table__cell">
-                        <a class="govuk-link" asp-action="ContractItems" asp-route-id="@contract.ContractId">Contract Items</a>
+                        <a class="govuk-link" asp-action="ContractItems" asp-route-id="@contract.ContractId">Contract Items<span class="govuk-visually-hidden"> for contract @YearText(contract.YearId) @contract.Suffix</span></a>
                     </td>
                     <td class="govuk-table__cell">
                         <a class="govuk-link" asp-action="Export" asp-route-id="@contract.ContractId" asp-route-documentType="Contract">Contract</a><br />

@@ -25,7 +25,7 @@
 }
 
 <p class="govuk-body">Also provided to assist in your commentary are the full set of results with extra participant information, and additional sample information (if available).</p>
-<p class="govuk-body">To view a subset of the tabulations un-tick several of the check boxes below and press the draw tabulations button.</p>
+<p class="govuk-body" id="tabulation-subset-instructions">To view a subset of the tabulations un-tick several of the check boxes below and press the draw tabulations button.</p>
 
 <form method="post" asp-action="Tabulation" asp-route-monthlyDistributionSchemeId="@Model.MonthlyDistributionSchemeId" novalidate>
     @* The filter and the comments travel in one form, so drawing the tabulations keeps the comments typed so far. *@
@@ -38,7 +38,7 @@
     @if (tabulation.HasMethodItems || Model.AllSamples.Count > 0)
     {
         <div class="govuk-form-group">
-            <fieldset class="govuk-fieldset">
+            <fieldset class="govuk-fieldset" aria-describedby="tabulation-subset-instructions">
                 <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">Columns to show</legend>
                 <div class="govuk-checkboxes govuk-checkboxes--small" data-module="govuk-checkboxes">
                     @if (tabulation.HasMethodItems)

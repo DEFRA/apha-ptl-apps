@@ -40,18 +40,18 @@
                     <td class="govuk-table__cell">@template.UploadedDate.ToString("dd/MM/yyyy")</td>
                     <td class="govuk-table__cell">
                         <a class="govuk-link" asp-action="DownloadExportTemplate"
-                           asp-route-fileId="@template.FileId" asp-route-documentType="@Model.DocumentType">Open</a>
+                           asp-route-fileId="@template.FileId" asp-route-documentType="@Model.DocumentType">Open<span class="govuk-visually-hidden"> @template.Filename</span></a>
                     </td>
                     <td class="govuk-table__cell">
                         <form class="ptl-inline-form" method="post" asp-action="DeleteExportTemplate"
                               asp-route-fileId="@template.FileId" asp-route-documentType="@Model.DocumentType">
-                            <button class="govuk-link ptl-link-button" type="submit">Delete</button>
+                            <button class="govuk-link ptl-link-button" type="submit">Delete<span class="govuk-visually-hidden"> @template.Filename</span></button>
                         </form>
                     </td>
                     <td class="govuk-table__cell">
                         <form class="ptl-inline-form" method="post" asp-action="SelectExportTemplate"
                               asp-route-fileId="@template.FileId" asp-route-documentType="@Model.DocumentType">
-                            <button class="govuk-link ptl-link-button" type="submit">Select</button>
+                            <button class="govuk-link ptl-link-button" type="submit">Select<span class="govuk-visually-hidden"> @template.Filename</span></button>
                         </form>
                     </td>
                 </tr>

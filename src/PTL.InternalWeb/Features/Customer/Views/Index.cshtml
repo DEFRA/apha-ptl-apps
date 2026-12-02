@@ -63,13 +63,13 @@ else
                         </strong>
                     </td>
                     <td class="govuk-table__cell">
-                        <a class="govuk-link" asp-action="Details" asp-route-id="@customer.CustomerId">Details</a>
+                        <a class="govuk-link" asp-action="Details" asp-route-id="@customer.CustomerId">Details<span class="govuk-visually-hidden"> for @customer.QalNumber @customer.Name</span></a>
                     </td>
                     <td class="govuk-table__cell">
-                        <a class="govuk-link" asp-controller="Participant" asp-action="Index" asp-route-customerId="@customer.CustomerId">Participants</a>
+                        <a class="govuk-link" asp-controller="Participant" asp-action="Index" asp-route-customerId="@customer.CustomerId">Participants<span class="govuk-visually-hidden"> for @customer.QalNumber @customer.Name</span></a>
                     </td>
                     <td class="govuk-table__cell">
-                        <a class="govuk-link" asp-controller="Contract" asp-action="Index" asp-route-customerId="@customer.CustomerId">Contracts</a>
+                        <a class="govuk-link" asp-controller="Contract" asp-action="Index" asp-route-customerId="@customer.CustomerId">Contracts<span class="govuk-visually-hidden"> for @customer.QalNumber @customer.Name</span></a>
                     </td>
                 </tr>
             }

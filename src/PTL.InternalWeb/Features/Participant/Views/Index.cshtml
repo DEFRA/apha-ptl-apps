@@ -46,10 +46,10 @@ else
                         </strong>
                     </td>
                     <td class="govuk-table__cell">
-                        <a class="govuk-link" asp-action="Details" asp-route-id="@participant.ParticipantId">Details</a>
+                        <a class="govuk-link" asp-action="Details" asp-route-id="@participant.ParticipantId">Details<span class="govuk-visually-hidden"> for @participant.LabCode @participant.LabName</span></a>
                     </td>
                     <td class="govuk-table__cell">
-                        <a class="govuk-link" asp-action="Viewers" asp-route-participantId="@participant.ParticipantId">Viewers</a>
+                        <a class="govuk-link" asp-action="Viewers" asp-route-participantId="@participant.ParticipantId">Viewers<span class="govuk-visually-hidden"> for @participant.LabCode @participant.LabName</span></a>
                     </td>
                     <td class="govuk-table__cell">
                         @if (participant.LoginInstructionsSent)

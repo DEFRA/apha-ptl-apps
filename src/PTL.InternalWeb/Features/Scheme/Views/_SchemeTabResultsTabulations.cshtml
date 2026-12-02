@@ -240,7 +240,7 @@ else
                     @for (var i = 0; i < tabulations.Count; i++)
                     {
                         <td class="govuk-table__cell">
-                            <button type="submit" class="govuk-link ptl-link-button" name="testCommand" value="remove-tabulation:@i">Remove</button>
+                            <button type="submit" class="govuk-link ptl-link-button" name="testCommand" value="remove-tabulation:@i">Remove<span class="govuk-visually-hidden"> tabulation @tabulations[i].Name</span></button>
                         </td>
                     }
                 </tr>

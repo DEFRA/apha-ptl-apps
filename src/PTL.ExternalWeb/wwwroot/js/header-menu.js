@@ -43,4 +43,32 @@ document.addEventListener('DOMContentLoaded', () => {
       toggle.focus();
     }
   });
+
+  // The panel sits after the whole header in the DOM, so Tab from the toggle would otherwise skip it (WCAG 2.4.3).
+  // Focus stays on the toggle when the menu opens; Tab then enters the panel and Shift+Tab from its first link returns here.
+  function panelLinks() {
+    return Array.from(panel.querySelectorAll('a[href]'));
+  }
+
+  toggle.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab' || event.shiftKey || panel.hidden) {
+      return;
+    }
+    const [first] = panelLinks();
+    if (first) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
+
+  panel.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab' || !event.shiftKey) {
+      return;
+    }
+    const [first] = panelLinks();
+    if (first && document.activeElement === first) {
+      event.preventDefault();
+      toggle.focus();
+    }
+  });
 });

@@ -75,7 +75,7 @@ else
                         <a class="govuk-link"
                            asp-action="Entry"
                            asp-route-schemeId="@distribution.MonthlyDistributionSchemeId"
-                           asp-route-returnUrl="@Context.Request.Path@Context.Request.QueryString">View</a>
+                           asp-route-returnUrl="@Context.Request.Path@Context.Request.QueryString">View<span class="govuk-visually-hidden"> comments for @distribution.DistributionReference</span></a>
                     </td>
                 </tr>
             }
