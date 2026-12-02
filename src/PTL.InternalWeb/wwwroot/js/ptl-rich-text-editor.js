@@ -23,7 +23,7 @@
         textarea.dataset.ptlRichTextInitialised = 'true';
 
         // TinyMCE names its iframe "Rich Text Area" and ignores the field's <label>, so pass the label text instead.
-        var fieldLabel = document.querySelector('label[for="' + textarea.id + '"]');
+        var fieldLabel = document.querySelector(`label[for="${textarea.id}"]`);
         var fieldLabelText = fieldLabel ? fieldLabel.textContent.trim() : '';
 
         // Chrome/Firefox restore a textarea's own remembered value on a POST-triggered reload,

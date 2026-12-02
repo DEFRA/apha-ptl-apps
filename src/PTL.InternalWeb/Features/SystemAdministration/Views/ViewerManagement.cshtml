@@ -142,11 +142,11 @@
 
     <h2 class="govuk-heading-m" id="add-viewer-heading">Add a Viewer</h2>
 
-    <div role="group" aria-labelledby="add-viewer-heading">
+    <fieldset class="govuk-fieldset" aria-labelledby="add-viewer-heading">
     <govuk-input asp-for="Add.Name" label="Name" maxlength="50" input-class="govuk-input govuk-input--width-20" />
     <govuk-input asp-for="Add.Email" label="Email" input-class="govuk-input govuk-input--width-20" />
     <button class="govuk-button govuk-button--secondary" data-module="govuk-button" type="submit" formaction="@ButtonUrl(PendingListCommands.Add)">Add<span class="govuk-visually-hidden"> viewer</span></button>
-    </div>
+    </fieldset>
 
     <hr />
 

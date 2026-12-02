@@ -162,12 +162,12 @@
 
     <h2 class="govuk-heading-m" id="add-test-consultant-heading">Add a Test Consultant</h2>
 
-    <div role="group" aria-labelledby="add-test-consultant-heading">
+    <fieldset class="govuk-fieldset" aria-labelledby="add-test-consultant-heading">
     <govuk-input asp-for="Add.Name" label="Name" maxlength="50" input-class="govuk-input govuk-input--width-20" />
     <govuk-input asp-for="Add.Department" label="Department" maxlength="50" input-class="govuk-input govuk-input--width-20" />
     <govuk-input asp-for="Add.Email" label="Email" input-class="govuk-input govuk-input--width-20" />
     <button class="govuk-button govuk-button--secondary" data-module="govuk-button" type="submit" formaction="@ButtonUrl(PendingListCommands.Add)">Add<span class="govuk-visually-hidden"> test consultant</span></button>
-    </div>
+    </fieldset>
 
     <hr />
 
