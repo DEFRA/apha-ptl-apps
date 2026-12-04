@@ -176,7 +176,7 @@ public static class TabulationWorkbookWriter
             new CellFormat { NumberFormatId = 0, FontId = 0, FillId = 0, BorderId = 1, FormatId = 0, ApplyBorder = true })
         { Count = 2 });
 
-    // 1 = A, 27 = AA.
+    // 1 = A, 27 = AA..
     private static string ColumnName(int index)
     {
         var name = new StringBuilder();
