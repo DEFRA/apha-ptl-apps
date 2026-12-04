@@ -156,27 +156,35 @@ public static class TabulationWorkbookWriter
 
     // Style 0 is the default; style 1 adds a thin border on all four sides.
     private static Stylesheet BuildStylesheet() => new(
-        new Fonts(new OpenXmlElement[] { new Font(new FontSize { Val = 11 }, new FontName { Val = "Calibri" }) }) { Count = 1 },
+        WithChild(new Fonts { Count = 1 }, new Font(new FontSize { Val = 11 }, new FontName { Val = "Calibri" })),
         new Fills(
-            new Fill(new OpenXmlElement[] { new PatternFill { PatternType = PatternValues.None } }),
-            new Fill(new OpenXmlElement[] { new PatternFill { PatternType = PatternValues.Gray125 } }))
+            WithChild(new Fill(), new PatternFill { PatternType = PatternValues.None }),
+            WithChild(new Fill(), new PatternFill { PatternType = PatternValues.Gray125 }))
         { Count = 2 },
         new Borders(
             new Border(new LeftBorder(), new RightBorder(), new TopBorder(), new BottomBorder(), new DiagonalBorder()),
             new Border(
-                new LeftBorder(new OpenXmlElement[] { new Color { Auto = true } }) { Style = BorderStyleValues.Thin },
-                new RightBorder(new OpenXmlElement[] { new Color { Auto = true } }) { Style = BorderStyleValues.Thin },
-                new TopBorder(new OpenXmlElement[] { new Color { Auto = true } }) { Style = BorderStyleValues.Thin },
-                new BottomBorder(new OpenXmlElement[] { new Color { Auto = true } }) { Style = BorderStyleValues.Thin },
+                WithChild(new LeftBorder { Style = BorderStyleValues.Thin }, new Color { Auto = true }),
+                WithChild(new RightBorder { Style = BorderStyleValues.Thin }, new Color { Auto = true }),
+                WithChild(new TopBorder { Style = BorderStyleValues.Thin }, new Color { Auto = true }),
+                WithChild(new BottomBorder { Style = BorderStyleValues.Thin }, new Color { Auto = true }),
                 new DiagonalBorder()))
         { Count = 2 },
-        new CellStyleFormats(new OpenXmlElement[] { new CellFormat { NumberFormatId = 0, FontId = 0, FillId = 0, BorderId = 0 } }) { Count = 1 },
+        WithChild(new CellStyleFormats { Count = 1 }, new CellFormat { NumberFormatId = 0, FontId = 0, FillId = 0, BorderId = 0 }),
         new CellFormats(
             new CellFormat { NumberFormatId = 0, FontId = 0, FillId = 0, BorderId = 0, FormatId = 0 },
             new CellFormat { NumberFormatId = 0, FontId = 0, FillId = 0, BorderId = 1, FormatId = 0, ApplyBorder = true })
         { Count = 2 });
 
-    // 1 = A, 27 = AA.
+    // Avoids the single-child constructors, which bind ambiguously to the params and IEnumerable overloads.
+    private static T WithChild<T>(T parent, OpenXmlElement child)
+        where T : OpenXmlElement
+    {
+        parent.AppendChild(child);
+        return parent;
+    }
+
+    // 1 = A, 27 = AA..
     private static string ColumnName(int index)
     {
         var name = new StringBuilder();

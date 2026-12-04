@@ -89,7 +89,7 @@ public class GovUkInputTagHelper(IHtmlGenerator generator) : TagHelper
         }
 
         // Format with escaped separators so the value is DD/MM/YYYY whatever the host culture's date separator is.
-        string? format = Format;
+        var format = Format;
         if (DateEntry)
         {
             htmlAttributes["autocomplete"] = "off";

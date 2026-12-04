@@ -30,7 +30,7 @@ public class CreateOrderReviewViewModelTests
         Assert.True(model.IsConsented(ConsentedScheme));
         Assert.False(model.IsConsented(OtherScheme));
         Assert.Empty(model.Errors);
-        Assert.Empty(model.ErrorSummary);
+        Assert.Empty(model.GetErrorSummary());
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public class CreateOrderReviewViewModelTests
             ]
         };
 
-        Assert.Equal(["Schemes", "PurchaseOrderNumber", "DataConsent", "TermsAccepted"], model.ErrorSummary.Select(e => e.Field));
+        Assert.Equal(["Schemes", "PurchaseOrderNumber", "DataConsent", "TermsAccepted"], model.GetErrorSummary().Select(e => e.Field));
         Assert.Equal("po", model.ErrorFor("PurchaseOrderNumber"));
         Assert.Null(model.ErrorFor("Unknown"));
     }

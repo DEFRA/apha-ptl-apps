@@ -27,7 +27,7 @@ public sealed class CreateOrderViewModel
 
     public IReadOnlyList<CreateOrderSchemeResponse> ParticipatingSchemes => Sort.Apply(OrderSortState.ParticipatingTable, Order.ParticipatingSchemes);
 
-    public IReadOnlyList<CreateOrderScheduleGroupResponse> VisibleGroups =>
+    public IReadOnlyList<CreateOrderScheduleGroupResponse> GetVisibleGroups() =>
     [
         .. CreateOrderSearch.Filter(Order.AvailableSchemes, Search)
             .Select(g => g with { Schemes = Sort.Apply(OrderSortState.ScheduleTable(g.Schedule), g.Schemes) })
@@ -114,7 +114,7 @@ public sealed record CreateOrderReviewViewModel(string YearSlug, CreateOrderResp
     public string? ErrorFor(string field) => Errors.FirstOrDefault(e => e.Field == field)?.Message;
 
     // Field order follows the page, top to bottom.
-    public IReadOnlyList<(string Field, string Message)> ErrorSummary =>
+    public IReadOnlyList<(string Field, string Message)> GetErrorSummary() =>
         [.. Errors.OrderBy(e => Array.IndexOf(ErrorFieldOrder, e.Field)).Select(e => (e.Field, e.Message))];
 
     private static readonly string[] ErrorFieldOrder = ["Schemes", "PurchaseOrderNumber", "DataConsent", "TermsAccepted"];

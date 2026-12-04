@@ -53,8 +53,8 @@ public class CreateOrderViewModelTests
     {
         var model = new CreateOrderViewModel { YearSlug = "current", Order = FakeCreateOrderApiClient.SampleOrder(), Search = "zzz" };
 
-        Assert.Empty(model.VisibleGroups);
-        Assert.Single(new CreateOrderViewModel { YearSlug = "current", Order = FakeCreateOrderApiClient.SampleOrder(), Search = "micro" }.VisibleGroups);
+        Assert.Empty(model.GetVisibleGroups());
+        Assert.Single(new CreateOrderViewModel { YearSlug = "current", Order = FakeCreateOrderApiClient.SampleOrder(), Search = "micro" }.GetVisibleGroups());
     }
 
     [Fact]

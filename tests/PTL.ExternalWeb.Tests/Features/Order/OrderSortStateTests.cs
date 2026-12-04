@@ -51,7 +51,7 @@ public class OrderSortStateTests
         var state = OrderSortState.Empty.Toggled(table, "code").Toggled(table, "code").Toggled(table, "name");
 
         Assert.Equal(("name", "asc"), state.For(table));
-        Assert.Single(state.Values);
+        Assert.Single(state.GetValues());
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public class OrderSortStateTests
         var table = OrderSortState.ScheduleTable("Monthly | Special");
         var state = OrderSortState.Empty.Toggled(table, "name");
 
-        var parsed = OrderSortState.Parse(state.Values);
+        var parsed = OrderSortState.Parse(state.GetValues());
 
         Assert.Equal(("name", "asc"), parsed.For(table));
     }
@@ -110,7 +110,7 @@ public class OrderSortStateTests
     {
         var state = OrderSortState.Parse([value]);
 
-        Assert.Empty(state.Values);
+        Assert.Empty(state.GetValues());
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public class OrderSortStateTests
         var state = OrderSortState.Parse(["code|asc|participating", "name|desc|participating"]);
 
         Assert.Equal(("name", "desc"), state.For(OrderSortState.ParticipatingTable));
-        Assert.Empty(OrderSortState.Parse(null).Values);
+        Assert.Empty(OrderSortState.Parse(null).GetValues());
     }
 
     [Fact]
@@ -127,7 +127,7 @@ public class OrderSortStateTests
     {
         var values = Enumerable.Range(0, 100).Select(i => $"code|asc|schedule:{i}");
 
-        Assert.Equal(40, OrderSortState.Parse(values).Values.Count);
+        Assert.Equal(40, OrderSortState.Parse(values).GetValues().Count);
     }
 
     [Fact]

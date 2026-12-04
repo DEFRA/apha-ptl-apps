@@ -33,7 +33,7 @@
      data-change-url="@Url.Action("Change", "Order")"
      data-year="@Model.YearSlug"
      data-search="@Model.Search"
-     data-sort="@System.Text.Json.JsonSerializer.Serialize(Model.Sort.Values)">
+     data-sort="@System.Text.Json.JsonSerializer.Serialize(Model.Sort.GetValues())">
     @Html.AntiForgeryToken()
     <div id="create-order-error" class="govuk-error-summary" tabindex="-1" hidden>
         <div role="alert">
