@@ -46,7 +46,7 @@ public sealed class OrderSortState
     }
 
     // The explicit choices, as they go back into links and form fields.
-    public IReadOnlyList<string> Values => [.. choices.Select(c => $"{c.Value.Column}|{c.Value.Direction}|{c.Key}")];
+    public IReadOnlyList<string> GetValues() => [.. choices.Select(c => $"{c.Value.Column}|{c.Value.Direction}|{c.Key}")];
 
     // An empty column means the table keeps its default order. Legacy sorted the pending-order summary by name from the start.
     public (string Column, string Direction) For(string table)
@@ -88,6 +88,6 @@ public sealed class OrderSortState
     public SortableHeaderContext Headers(string table, Func<IReadOnlyList<string>, string> urlForSort)
     {
         var (column, direction) = For(table);
-        return new SortableHeaderContext(column, direction, clicked => urlForSort(Toggled(table, clicked).Values));
+        return new SortableHeaderContext(column, direction, clicked => urlForSort(Toggled(table, clicked).GetValues()));
     }
 }

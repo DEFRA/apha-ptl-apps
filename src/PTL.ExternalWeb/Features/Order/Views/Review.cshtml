@@ -5,7 +5,7 @@
     var headers = Model.Sort.Headers(OrderSortState.SummaryTable, sort => Url.Action("Review", "Order", new { year = Model.YearSlug, sort })!);
 }
 
-<govuk-error-summary errors="@Model.ErrorSummary" />
+<govuk-error-summary errors="@Model.GetErrorSummary()" />
 
 <h1 class="govuk-heading-xl app-print-page">Pending order</h1>
 
@@ -91,7 +91,7 @@
 
 <form method="post" asp-controller="Order" asp-action="Submit" novalidate>
     <input type="hidden" name="Year" value="@Model.YearSlug" />
-    @foreach (var sortValue in Model.Sort.Values)
+    @foreach (var sortValue in Model.Sort.GetValues())
     {
         <input type="hidden" name="Sort" value="@sortValue" />
     }

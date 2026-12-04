@@ -2,7 +2,7 @@
 @using PTL.ExternalWeb.Features.Order
 @{
     var order = Model.Order;
-    var groups = Model.VisibleGroups;
+    var groups = Model.GetVisibleGroups();
     var participating = Model.ParticipatingSchemes;
     var availableHeading = order.IsAphaCustomer
         ? $"{order.Year}'s available schemes"
@@ -25,7 +25,7 @@ else
 <h2 class="govuk-heading-m govuk-!-margin-top-6">@availableHeading</h2>
 
 <form method="get" asp-controller="Order" asp-action="@Model.PageAction" role="search">
-    @foreach (var sortValue in Model.Sort.Values)
+    @foreach (var sortValue in Model.Sort.GetValues())
     {
         <input type="hidden" name="sort" value="@sortValue" />
     }
@@ -34,7 +34,7 @@ else
         <input class="govuk-input govuk-input--width-20" id="search" name="search" type="search" value="@Model.Search" />
     </div>
     <partial name="_SearchFormButtonGroup" model="@Model.PageAction"
-             view-data="@(new ViewDataDictionary(ViewData) { ["ShowAllUrl"] = Url.Action(Model.PageAction, "Order", new { sort = Model.Sort.Values }) })" />
+             view-data="@(new ViewDataDictionary(ViewData) { ["ShowAllUrl"] = Url.Action(Model.PageAction, "Order", new { sort = Model.Sort.GetValues() }) })" />
 </form>
 
 @if (order.AvailableSchemes.Count == 0)

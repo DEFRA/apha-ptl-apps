@@ -430,7 +430,7 @@ public class OrderControllerTests
         Assert.Equal("PO-8", model.PurchaseOrderNumber);
         Assert.False(model.TermsAccepted);
         Assert.True(model.IsConsented(consent));
-        Assert.Equal(["Schemes", "TermsAccepted"], model.ErrorSummary.Select(e => e.Field));
+        Assert.Equal(["Schemes", "TermsAccepted"], model.GetErrorSummary().Select(e => e.Field));
     }
 
     [Fact]
