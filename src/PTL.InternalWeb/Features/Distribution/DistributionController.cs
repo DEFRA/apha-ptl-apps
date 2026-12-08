@@ -21,11 +21,10 @@ namespace PTL.InternalWeb.Features.Distribution;
 // Distribution Participants screen (view, Change Deadline Date, Repeat Distribution), the Sample
 // Preparation screen (Diary Entry/Prep Started/Prep Completed, Save/Apply/Cancel, Print) and its
 // per-scheme Printable Results view, and the Sample Packaging screen (Group Address / Participant
-// Combined / Daily, Save/Apply/Cancel, Print, Print Labels, Print Customs) are implemented. The
-// Results(dashboard)/Tabulations "View" links, plus "Initialise this Month" itself, all remain
-// placeholders (ViewStage/InitialiseMonth below) - those workflows (and the exact legacy
-// persisted-save chain behind Initialise) are out of scope and flagged [NEEDS INVESTIGATION] in
-// docs/migration/distribution-migration.md.
+// Combined / Daily, Save/Apply/Cancel, Print, Print Labels, Print Customs), "Initialise this Month"
+// (sppSetupMonthlyDistribution), Results Receipt, Sample Receipt and Actual Results are implemented here.
+// The Tabulations, Amend Results, View Comments, address-label and Search screens live in the partial
+// files alongside this one (DistributionController.*.cs).
 //
 // Authorization follows the legacy folders: the class baseline is the Distributions role (legacy
 // Distributions/ folder - held by anyone with Internal User or Scheduling); Scheduling/ pages and actions
@@ -39,10 +38,6 @@ public sealed partial class DistributionController(
     IParticipantApiClient participantApiClient,
     ILabelPrinterApiClient labelPrinterApiClient) : Controller
 {
-    private static readonly string[] MonthOrder =
-    [
-        "Scheduling", "Preparation", "Packaging", "Results", "Tabulations", "Actual Results", "Sample Receipt",
-    ];
     private const string CancelCommand = "cancel";
     private const string EditDeadlineCommand = "edit";
     private const string ApplyCommand = "apply";
@@ -68,16 +63,6 @@ public sealed partial class DistributionController(
         };
 
         return View(model);
-    }
-
-    // Placeholder for every "View" link not yet migrated (Preparation/Packaging/Results/
-    // Tabulations, plus the Participants link on the Scheduling screen below, which all open
-    // workflows out of scope for this story) - see class remarks.
-    [HttpGet]
-    public IActionResult ViewStage(string stage)
-    {
-        var title = MonthOrder.Contains(stage, StringComparer.OrdinalIgnoreCase) ? stage : "Distribution";
-        return View("FeatureNotAvailable", title);
     }
 
     // Legacy GridView1_RowCommand "Initialise": MonthlyDistribution.CreateMonthlyDistribution(yearID,
@@ -307,8 +292,7 @@ public sealed partial class DistributionController(
     }
 
     // Results Receipt - legacy Internal User/ResultsReceipt.aspx. Reached from the Dashboard's
-    // "Results: View" link. Participant View/Edit links open Actual Results / Sample Receipt, which
-    // are separate legacy screens outside this feature (ViewStage placeholder).
+    // "Results: View" link. Participant View/Edit links open Actual Results / Sample Receipt below.
     [HttpGet]
     [Authorize(Policy = PtlPolicies.InternalUser)]
     public async Task<IActionResult> ResultsReceipt(int year, int monthId, CancellationToken cancellationToken)
@@ -353,11 +337,8 @@ public sealed partial class DistributionController(
     }
 
     // Monthly Distributions - Tabulations - legacy Scheduling/Tabulations.aspx. Reached from the
-    // Dashboard's "Tabulations: View" link. Read only: every legacy action is shown in its legacy
-    // state, but the commands behind them (Send To Test Consultant/For Assessment/For Results
-    // Sign-Off) and the Tabulation, Issued, Amend Results and View Comments pages are not migrated
-    // yet (ViewStage placeholder). The legacy emails are sent by the Windows Email Service, which
-    // is out of scope - [EMAIL FUNCTIONALITY DEFERRED].
+    // Dashboard's "Tabulations: View" link. This is the read-only view; the Send To Test Consultant/
+    // For Assessment/For Results Sign-Off commands are in DistributionController.TabulationSend.cs.
     [HttpGet]
     [Authorize(Policy = PtlPolicies.Scheduling)]
     public async Task<IActionResult> Tabulations(int year, int monthId, CancellationToken cancellationToken)

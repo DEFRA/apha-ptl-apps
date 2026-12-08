@@ -179,23 +179,4 @@ public class DistributionControllerResultsReceiptTests
         Assert.Equal(NotificationType.Error, notification!.Type);
         Assert.Equal("Results Receipt could not be saved. Please try again later.", notification.Message);
     }
-
-    [Theory]
-    [InlineData("Actual Results")]
-    [InlineData("Sample Receipt")]
-    public void ViewStage_AcceptsTheResultsReceiptParticipantLinkTitles(string stage)
-    {
-        var view = Assert.IsType<ViewResult>(CreateController(new FakeDistributionApiClient()).ViewStage(stage));
-
-        Assert.Equal("FeatureNotAvailable", view.ViewName);
-        Assert.Equal(stage, view.Model);
-    }
-
-    [Fact]
-    public void ViewStage_UnknownStage_FallsBackToGenericTitle()
-    {
-        var view = Assert.IsType<ViewResult>(CreateController(new FakeDistributionApiClient()).ViewStage("Nonsense"));
-
-        Assert.Equal("Distribution", view.Model);
-    }
 }

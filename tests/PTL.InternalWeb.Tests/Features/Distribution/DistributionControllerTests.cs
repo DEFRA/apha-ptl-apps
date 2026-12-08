@@ -55,18 +55,6 @@ public class DistributionControllerTests
         Assert.Equal(33, model.Months[0].SchedulingCompletePercentage);
     }
 
-    [Fact]
-    public void ViewStage_ReturnsFeatureNotAvailableWithStageName()
-    {
-        var controller = CreateController(new FakeDistributionApiClient());
-
-        var result = controller.ViewStage("Scheduling");
-
-        var view = Assert.IsType<ViewResult>(result);
-        Assert.Equal("FeatureNotAvailable", view.ViewName);
-        Assert.Equal("Scheduling", view.Model);
-    }
-
     [Theory]
     [InlineData(2026, 4, 2026)]
     [InlineData(2026, 12, 2026)]
