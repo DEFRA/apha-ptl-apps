@@ -26,6 +26,21 @@ public class OptionalEmailAddressAttributeTests
     public void IsValid_InvalidEmail_ReturnsFalse() =>
         Assert.False(Attribute.IsValid("not-an-email"));
 
+    [Theory]
+    [InlineData("a@b")]
+    [InlineData("user@example.c")]
+    [InlineData("user+tag@example.com")]
+    [InlineData("Test User <test@example.com>")]
+    [InlineData("user@example.com ")]
+    public void IsValid_RejectedByLegacyRegex_ReturnsFalse(string value) =>
+        Assert.False(Attribute.IsValid(value));
+
+    [Theory]
+    [InlineData("a..b@example.com")]
+    [InlineData("o'neil@example.co.uk")]
+    public void IsValid_AcceptedByLegacyRegex_ReturnsTrue(string value) =>
+        Assert.True(Attribute.IsValid(value));
+
     [Fact]
     public void IsValid_NonStringValue_ReturnsTrue() =>
         Assert.True(Attribute.IsValid(42));

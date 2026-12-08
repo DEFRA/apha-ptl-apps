@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using PTL.InternalWeb.ValidationAttributes;
 
 namespace PTL.InternalWeb.Features.SystemAdministration;
 
@@ -61,7 +62,7 @@ public sealed class ExternalTestConsultantAddViewModel
     public string Department { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Enter an email address")]
-    [EmailAddress(ErrorMessage = "Enter an email address in the correct format")]
+    [OptionalEmailAddress(ErrorMessage = "Enter an email address in the correct format")]
     public string Email { get; set; } = string.Empty;
 }
 
@@ -75,6 +76,6 @@ public sealed class ExternalTestConsultantEditViewModel
     public string Department { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Enter an email address")]
-    [EmailAddress(ErrorMessage = "Enter an email address in the correct format")]
+    [OptionalEmailAddress(ErrorMessage = "Enter an email address in the correct format")]
     public string Email { get; set; } = string.Empty;
 }

@@ -93,11 +93,7 @@ internal sealed partial class PendingUpdateFieldChecks(IReadOnlyDictionary<strin
             return;
         }
 
-        try
-        {
-            _ = new System.Net.Mail.MailAddress(value);
-        }
-        catch (FormatException)
+        if (!EmailFormat.IsValid(value))
         {
             Errors.Add((field, $"Enter a valid {Label(field)}"));
         }

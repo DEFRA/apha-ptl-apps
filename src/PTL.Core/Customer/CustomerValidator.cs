@@ -131,10 +131,11 @@ public static partial class CustomerValidator
             RequireNotEmpty(customer.InvoiceAddress2, "InvoiceAddress2", errors);
             RequireNotEmpty(customer.InvoiceEmail, InvoiceEmailField, errors);
             RequireSelected(customer.InvoiceCountryId, "InvoiceCountryId", errors);
-
-            RequireValidEmail(customer.Email, EmailField, errors);
-            RequireValidEmail(customer.InvoiceEmail, InvoiceEmailField, errors);
         }
+
+        // Legacy ConditionalEmailRegexByActive: a non-blank email is format-checked whether or not the customer is active.
+        RequireValidEmail(customer.Email, EmailField, errors);
+        RequireValidEmail(customer.InvoiceEmail, InvoiceEmailField, errors);
 
         return new CustomerValidationResult(errors.Count == 0, errors);
     }
@@ -174,9 +175,6 @@ public static partial class CustomerValidator
         }
     }
 
-    // The exact legacy EmailRegEx resource value was not available for extraction; this uses
-    // System.Net.Mail's parser as a functionally-equivalent format check.
-    // [NEEDS INVESTIGATION]: confirm against ProficiencyTestingResources.GlobalResources.EmailRegEx.
     private static void RequireValidEmail(string value, string field, List<CustomerValidationError> errors)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -184,13 +182,9 @@ public static partial class CustomerValidator
             return;
         }
 
-        try
+        if (!EmailFormat.IsValid(value))
         {
-            _ = new System.Net.Mail.MailAddress(value);
-        }
-        catch (FormatException)
-        {
-            errors.Add(new CustomerValidationError(field, $"Enter{Label(field)} a valid email address"));
+            errors.Add(new CustomerValidationError(field, $"{Label(field)} must be a valid email address"));
         }
     }
 }

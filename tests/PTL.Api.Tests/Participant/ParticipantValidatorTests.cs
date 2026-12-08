@@ -102,6 +102,23 @@ public class ParticipantValidatorTests
         Assert.Contains(result.Errors, e => e.Field == "Email2");
     }
 
+    [Theory]
+    [InlineData("a@b")]
+    [InlineData("user@example.c")]
+    [InlineData("user+tag@example.com")]
+    [InlineData("Test User <test@example.com>")]
+    public void Validate_EmailRejectedByLegacyRegex_ReturnsErrorsForBothEmails(string email)
+    {
+        var participant = ValidActiveParticipant();
+        participant.Email = email;
+        participant.Email2 = email;
+
+        var result = ParticipantValidator.Validate(participant);
+
+        Assert.Contains(result.Errors, e => e.Field == "Email");
+        Assert.Contains(result.Errors, e => e.Field == "Email2");
+    }
+
     [Fact]
     public void Validate_ValidAlternativeEmail_ReturnsNoError()
     {

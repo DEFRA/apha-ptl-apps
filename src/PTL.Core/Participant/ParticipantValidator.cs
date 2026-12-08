@@ -40,28 +40,15 @@ public static class ParticipantValidator
         RequireNotEmpty(participant.Telephone, nameof(Participant.Telephone), errors);
         RequireNotEmpty(participant.Email, nameof(Participant.Email), errors);
 
-        if (!string.IsNullOrWhiteSpace(participant.Email))
+        if (!string.IsNullOrWhiteSpace(participant.Email) && !EmailFormat.IsValid(participant.Email))
         {
-            try
-            {
-                _ = new System.Net.Mail.MailAddress(participant.Email);
-            }
-            catch (FormatException)
-            {
-                errors.Add(new ParticipantValidationError(nameof(Participant.Email), $"{Label(nameof(Participant.Email))} must be a valid email address"));
-            }
+            errors.Add(new ParticipantValidationError(nameof(Participant.Email), $"{Label(nameof(Participant.Email))} must be a valid email address"));
         }
 
-        if (!string.IsNullOrWhiteSpace(participant.Email2))
+        // Legacy ValidateEmail2 only skips an exactly empty value.
+        if (!string.IsNullOrEmpty(participant.Email2) && !EmailFormat.IsValid(participant.Email2))
         {
-            try
-            {
-                _ = new System.Net.Mail.MailAddress(participant.Email2);
-            }
-            catch (FormatException)
-            {
-                errors.Add(new ParticipantValidationError(nameof(Participant.Email2), $"{Label(nameof(Participant.Email2))} must be a valid email address"));
-            }
+            errors.Add(new ParticipantValidationError(nameof(Participant.Email2), $"{Label(nameof(Participant.Email2))} must be a valid email address"));
         }
 
         return new ParticipantValidationResult(errors.Count == 0, errors);

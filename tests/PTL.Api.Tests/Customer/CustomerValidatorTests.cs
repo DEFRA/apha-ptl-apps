@@ -194,6 +194,50 @@ public class CustomerValidatorTests
         Assert.Contains(result.Errors, e => e.Field == "Email");
     }
 
+    [Theory]
+    [InlineData("a@b")]
+    [InlineData("user@example.c")]
+    [InlineData("user+tag@example.com")]
+    [InlineData("Test User <test@example.com>")]
+    public void Validate_EmailRejectedByLegacyRegex_ReturnsError(string email)
+    {
+        var customer = ValidActiveCustomer();
+        customer.Email = email;
+        customer.InvoiceEmail = email;
+
+        var result = CustomerValidator.Validate(customer);
+
+        Assert.Contains(result.Errors, e => e.Field == "Email");
+        Assert.Contains(result.Errors, e => e.Field == "InvoiceEmail");
+    }
+
+    [Fact]
+    public void Validate_InactiveCustomerWithMalformedEmail_ReturnsEmailErrors()
+    {
+        var customer = ValidActiveCustomer();
+        customer.IsActive = false;
+        customer.Email = "not-an-email";
+        customer.InvoiceEmail = "not-an-email";
+
+        var result = CustomerValidator.Validate(customer);
+
+        Assert.Contains(result.Errors, e => e.Field == "Email");
+        Assert.Contains(result.Errors, e => e.Field == "InvoiceEmail");
+    }
+
+    [Fact]
+    public void Validate_InactiveCustomerWithBlankEmail_ReturnsNoEmailErrors()
+    {
+        var customer = ValidActiveCustomer();
+        customer.IsActive = false;
+        customer.Email = string.Empty;
+        customer.InvoiceEmail = string.Empty;
+
+        var result = CustomerValidator.Validate(customer);
+
+        Assert.DoesNotContain(result.Errors, e => e.Field is "Email" or "InvoiceEmail");
+    }
+
     // Request DTO string properties are declared non-nullable, but a JSON body that omits a
     // property still deserializes it to null at runtime - Validate() must not throw for that.
     [Theory]

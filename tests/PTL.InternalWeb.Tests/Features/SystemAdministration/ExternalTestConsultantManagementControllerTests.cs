@@ -99,7 +99,7 @@ public class ExternalTestConsultantManagementControllerTests
         var (controller, api) = Arrange();
         var model = Page(Row(IdA, "Alan"));
         model.EditIndex = 0;
-        model.Edit = new ExternalTestConsultantEditViewModel { Name = " Alan B ", Department = " Virology ", Email = " alanb@example.com " };
+        model.Edit = new ExternalTestConsultantEditViewModel { Name = " Alan B ", Department = " Virology ", Email = "alanb@example.com" };
 
         var result = PageModel(await Post(controller, model, PendingListCommands.Update, 0));
 
@@ -117,6 +117,7 @@ public class ExternalTestConsultantManagementControllerTests
     [InlineData("", "a@example.com", "Edit.Name", "Enter a name")]
     [InlineData("Alan", "", "Edit.Email", "Enter an email address")]
     [InlineData("Alan", "nope", "Edit.Email", "Enter an email address in the correct format")]
+    [InlineData("Alan", " alan@example.com ", "Edit.Email", "Enter an email address in the correct format")]
     public async Task Update_Invalid_KeepsTheRowInEditModeAndReportsTheFieldError(string name, string email, string key, string message)
     {
         var (controller, api) = Arrange();
@@ -152,7 +153,7 @@ public class ExternalTestConsultantManagementControllerTests
     {
         var (controller, api) = Arrange();
         var model = Page(Row(IdA, "Alan"));
-        model.Add = new ExternalTestConsultantAddViewModel { Name = " Grace ", Department = " Virology ", Email = " grace@example.com " };
+        model.Add = new ExternalTestConsultantAddViewModel { Name = " Grace ", Department = " Virology ", Email = "grace@example.com" };
 
         var result = PageModel(await Post(controller, model, PendingListCommands.Add));
 
@@ -170,6 +171,7 @@ public class ExternalTestConsultantManagementControllerTests
     [InlineData("", "grace@example.com", "Add.Name", "Enter a name")]
     [InlineData("Grace", "", "Add.Email", "Enter an email address")]
     [InlineData("Grace", "nope", "Add.Email", "Enter an email address in the correct format")]
+    [InlineData("Grace", " grace@example.com ", "Add.Email", "Enter an email address in the correct format")]
     public async Task Add_Invalid_DoesNotAppendARowAndReportsTheFieldError(string name, string email, string key, string message)
     {
         var (controller, api) = Arrange();
