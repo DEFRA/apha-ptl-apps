@@ -68,21 +68,4 @@ public class DistributionControllerTabulationsTests
         Assert.Equal(string.Empty, model.MonthDescription);
         Assert.Empty(model.Schemes);
     }
-
-    // These pages are now migrated, so ViewStage no longer recognises them as placeholder stages.
-    [Theory]
-    [InlineData("Tabulation")]
-    [InlineData("Issued Tabulations")]
-    [InlineData("Amend Results")]
-    [InlineData("View Comments")]
-    [InlineData("Send To Test Consultant")]
-    [InlineData("Send For Assessment")]
-    [InlineData("Send For Results Sign-Off")]
-    public void ViewStage_NoLongerTreatsMigratedTabulationsLinksAsPlaceholders(string stage)
-    {
-        var view = Assert.IsType<ViewResult>(CreateController(new FakeDistributionApiClient()).ViewStage(stage));
-
-        Assert.Equal("FeatureNotAvailable", view.ViewName);
-        Assert.Equal("Distribution", view.Model);
-    }
 }

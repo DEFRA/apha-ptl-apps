@@ -11,20 +11,26 @@ public class ParticipantServiceTests
         FakeParticipantRepository repository,
         FakePendingParticipantUpdateRepository? pendingRepository = null,
         FakeParticipantViewerRepository? participantViewerRepository = null,
-        FakeViewerRepository? viewerRepository = null) =>
+        FakeViewerRepository? viewerRepository = null,
+        PTL.Api.Tests.Customer.FakeCustomerRepository? customerRepository = null) =>
         new(
             repository,
             pendingRepository ?? new FakePendingParticipantUpdateRepository(),
             new PTL.Api.Tests.Notifications.FakeParticipantUpdateNotifier(),
             participantViewerRepository ?? new FakeParticipantViewerRepository(),
             viewerRepository ?? new FakeViewerRepository(),
+            customerRepository ?? new PTL.Api.Tests.Customer.FakeCustomerRepository(),
             NullLogger<ParticipantService>.Instance);
+
+    private static int _labCodeSequence = 1000;
+
+    private static string NextLabCode() => Interlocked.Increment(ref _labCodeSequence).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private static ParticipantEntity ValidActiveParticipant(string labName = "Alpha Lab") => new()
     {
         CustomerId = Guid.NewGuid(),
         SsoId = Guid.NewGuid(),
-        LabCode = "001",
+        LabCode = NextLabCode(),
         LabName = labName,
         LabTypeId = Guid.NewGuid(),
         ContactName = "Alice Example",
@@ -46,7 +52,7 @@ public class ParticipantServiceTests
 
         Assert.NotEqual(Guid.Empty, created.ParticipantId);
         Assert.True(created.IsActive);
-        Assert.Equal("001", created.LabCode);
+        Assert.Matches("^[0-9]{4}$", created.LabCode);
     }
 
     [Fact]
@@ -250,5 +256,142 @@ public class ParticipantServiceTests
         Assert.True(result);
         Assert.Single(participantViewerRepository.Assignments);
         Assert.Equal(viewerId, participantViewerRepository.Assignments[0].ViewerId);
+    }
+
+    private static void AssertFieldError(ParticipantValidationException exception, string field) =>
+        Assert.Contains(exception.Errors, e => e.Field == field);
+
+    [Fact]
+    public async Task CreateParticipantAsync_LabCodeUsedByAnotherParticipant_Throws()
+    {
+        var repository = new FakeParticipantRepository();
+        var service = CreateService(repository);
+        var first = await service.CreateParticipantAsync(ValidActiveParticipant());
+        var second = ValidActiveParticipant();
+        second.LabCode = first.LabCode;
+
+        var exception = await Assert.ThrowsAsync<ParticipantValidationException>(() => service.CreateParticipantAsync(second));
+
+        AssertFieldError(exception, "LabCode");
+    }
+
+    [Fact]
+    public async Task UpdateParticipantAsync_KeepingItsOwnLabCode_Succeeds()
+    {
+        var service = CreateService(new FakeParticipantRepository());
+        var created = await service.CreateParticipantAsync(ValidActiveParticipant());
+        var changes = ValidActiveParticipant("Renamed Lab");
+        changes.LabCode = created.LabCode;
+
+        var updated = await service.UpdateParticipantAsync(created.ParticipantId, changes);
+
+        Assert.Equal("Renamed Lab", updated!.LabName);
+    }
+
+    [Fact]
+    public async Task UpdateParticipantAsync_LabCodeUsedByAnotherParticipant_Throws()
+    {
+        var service = CreateService(new FakeParticipantRepository());
+        var first = await service.CreateParticipantAsync(ValidActiveParticipant());
+        var second = await service.CreateParticipantAsync(ValidActiveParticipant());
+        var changes = ValidActiveParticipant();
+        changes.LabCode = first.LabCode;
+
+        var exception = await Assert.ThrowsAsync<ParticipantValidationException>(() => service.UpdateParticipantAsync(second.ParticipantId, changes));
+
+        AssertFieldError(exception, "LabCode");
+    }
+
+    private static async Task<PTL.Api.Tests.Customer.FakeCustomerRepository> InactiveCustomerAsync(Guid customerId)
+    {
+        var customers = new PTL.Api.Tests.Customer.FakeCustomerRepository();
+        await customers.CreateAsync(new PTL.Core.Customer.Customer { CustomerId = customerId, IsActive = false });
+        return customers;
+    }
+
+    [Fact]
+    public async Task CreateParticipantAsync_ActiveParticipantOfInactiveCustomer_Throws()
+    {
+        var participant = ValidActiveParticipant();
+        var service = CreateService(new FakeParticipantRepository(), customerRepository: await InactiveCustomerAsync(participant.CustomerId));
+
+        var exception = await Assert.ThrowsAsync<ParticipantValidationException>(() => service.CreateParticipantAsync(participant));
+
+        AssertFieldError(exception, "IsActive");
+    }
+
+    [Fact]
+    public async Task CreateParticipantAsync_InactiveParticipantOfInactiveCustomer_Succeeds()
+    {
+        var participant = ValidActiveParticipant();
+        participant.IsActive = false;
+        var service = CreateService(new FakeParticipantRepository(), customerRepository: await InactiveCustomerAsync(participant.CustomerId));
+
+        var created = await service.CreateParticipantAsync(participant);
+
+        Assert.False(created.IsActive);
+    }
+
+    [Fact]
+    public async Task ReactivateParticipantAsync_InactiveCustomer_Throws()
+    {
+        var repository = new FakeParticipantRepository();
+        var participant = ValidActiveParticipant();
+        participant.IsActive = false;
+        var created = await repository.CreateAsync(participant);
+        var service = CreateService(repository, customerRepository: await InactiveCustomerAsync(participant.CustomerId));
+
+        var exception = await Assert.ThrowsAsync<ParticipantValidationException>(() => service.ReactivateParticipantAsync(created.ParticipantId));
+
+        AssertFieldError(exception, "IsActive");
+        Assert.False((await repository.GetByIdAsync(created.ParticipantId))!.IsActive);
+    }
+
+    [Fact]
+    public async Task DeactivateParticipantAsync_RemovesEveryViewerLink()
+    {
+        var repository = new FakeParticipantRepository();
+        var created = await repository.CreateAsync(ValidActiveParticipant());
+        var viewerLinks = new FakeParticipantViewerRepository();
+        await viewerLinks.AddAsync(Guid.NewGuid(), Guid.NewGuid(), created.ParticipantId);
+        await viewerLinks.AddAsync(Guid.NewGuid(), Guid.NewGuid(), created.ParticipantId);
+        var service = CreateService(repository, participantViewerRepository: viewerLinks);
+
+        await service.DeactivateParticipantAsync(created.ParticipantId);
+
+        Assert.Empty(viewerLinks.Assignments);
+    }
+
+    [Fact]
+    public async Task UpdateParticipantAsync_SetIsActiveFalse_RemovesEveryViewerLink()
+    {
+        var repository = new FakeParticipantRepository();
+        var created = await repository.CreateAsync(ValidActiveParticipant());
+        var viewerLinks = new FakeParticipantViewerRepository();
+        await viewerLinks.AddAsync(Guid.NewGuid(), Guid.NewGuid(), created.ParticipantId);
+        var service = CreateService(repository, participantViewerRepository: viewerLinks);
+        var changes = ValidActiveParticipant();
+        changes.LabCode = created.LabCode;
+        changes.IsActive = false;
+
+        await service.UpdateParticipantAsync(created.ParticipantId, changes);
+
+        Assert.Empty(viewerLinks.Assignments);
+    }
+
+    [Fact]
+    public async Task UpdateParticipantAsync_StayingActive_KeepsViewerLinks()
+    {
+        var repository = new FakeParticipantRepository();
+        var created = await repository.CreateAsync(ValidActiveParticipant());
+        var viewerLinks = new FakeParticipantViewerRepository();
+        await viewerLinks.AddAsync(Guid.NewGuid(), Guid.NewGuid(), created.ParticipantId);
+        var service = CreateService(repository, participantViewerRepository: viewerLinks);
+        var changes = ValidActiveParticipant();
+        changes.LabCode = created.LabCode;
+
+        await service.UpdateParticipantAsync(created.ParticipantId, changes);
+
+        Assert.Single(viewerLinks.Assignments);
     }
 }

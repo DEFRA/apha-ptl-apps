@@ -30,7 +30,16 @@
 
 <govuk-select asp-for="LabTypeId" label="Lab Type" asp-items="Model.LabTypeOptions" />
 
-<div class="govuk-form-group">
+@{
+    var isActiveError = ViewData.ModelState.TryGetValue("IsActive", out var isActiveEntry) && isActiveEntry.Errors.Count > 0
+        ? isActiveEntry.Errors[0].ErrorMessage
+        : null;
+}
+<div class="govuk-form-group @(isActiveError is null ? "" : "govuk-form-group--error")">
+    @if (isActiveError is not null)
+    {
+        <p id="IsActive-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> @isActiveError</p>
+    }
     <div class="govuk-checkboxes" data-module="govuk-checkboxes">
         <div class="govuk-checkboxes__item">
             <input class="govuk-checkboxes__input" asp-for="IsActive" id="IsActive" />

@@ -290,7 +290,7 @@ public class ContractController(IContractApiClient contractApiClient, ICustomerA
         if (!ContractDocumentTypes.TryResolve(documentType, out var canonicalType)
             || !ExportDocumentTypes.TryResolve(documentType, out var storageName, out _))
         {
-            return View("FeatureNotAvailable", documentType);
+            return NotFound();
         }
 
         var contract = await contractApiClient.GetContractAsync(id, cancellationToken);

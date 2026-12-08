@@ -266,8 +266,7 @@ public static class SideNavigationProvider
                                 // Hidden: reached from the Contracts list's Import Permit(s) link, not from Contract Items.
                                 new SideNavigationItem { Text = "Import Permit(s)", ControllerName = ContractControllerName, ActionName = "ImportPermits", IsHidden = true },
 
-                                // Hidden: a download action that only renders a page when the
-                                // requested document type has no template (FeatureNotAvailable).
+                                // Hidden: a download action with no page of its own.
                                 new SideNavigationItem { Text = "Export", ControllerName = ContractControllerName, ActionName = "Export", IsHidden = true }
                             ]
                         }

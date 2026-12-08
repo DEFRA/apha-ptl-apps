@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using PTL.InternalWeb.ValidationAttributes;
 
 namespace PTL.InternalWeb.Features.SystemAdministration;
 
@@ -56,12 +57,15 @@ public sealed class ExternalTestConsultantRowViewModel
 public sealed class ExternalTestConsultantAddViewModel
 {
     [Required(ErrorMessage = "Enter a name")]
+    [StringLength(50, ErrorMessage = "Name must not exceed 50 characters")]
     public string Name { get; set; } = string.Empty;
 
+    [StringLength(50, ErrorMessage = "Department must not exceed 50 characters")]
     public string Department { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Enter an email address")]
-    [EmailAddress(ErrorMessage = "Enter an email address in the correct format")]
+    [StringLength(150, ErrorMessage = "Email address must not exceed 150 characters")]
+    [OptionalEmailAddress(ErrorMessage = "Enter an email address in the correct format")]
     public string Email { get; set; } = string.Empty;
 }
 
@@ -70,11 +74,14 @@ public sealed class ExternalTestConsultantAddViewModel
 public sealed class ExternalTestConsultantEditViewModel
 {
     [Required(ErrorMessage = "Enter a name")]
+    [StringLength(50, ErrorMessage = "Name must not exceed 50 characters")]
     public string Name { get; set; } = string.Empty;
 
+    [StringLength(50, ErrorMessage = "Department must not exceed 50 characters")]
     public string Department { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Enter an email address")]
-    [EmailAddress(ErrorMessage = "Enter an email address in the correct format")]
+    [StringLength(150, ErrorMessage = "Email address must not exceed 150 characters")]
+    [OptionalEmailAddress(ErrorMessage = "Enter an email address in the correct format")]
     public string Email { get; set; } = string.Empty;
 }

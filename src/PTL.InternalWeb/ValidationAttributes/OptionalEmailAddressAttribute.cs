@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using PTL.Core;
 
 namespace PTL.InternalWeb.ValidationAttributes;
 
@@ -9,8 +10,7 @@ namespace PTL.InternalWeb.ValidationAttributes;
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field, AllowMultiple = false)]
 public sealed class OptionalEmailAddressAttribute : ValidationAttribute
 {
-    private static readonly EmailAddressAttribute InnerAttribute = new();
-
+    // Format is the legacy EmailRegEx (PTL.Core.EmailFormat), not .NET's looser EmailAddressAttribute.
     public override bool IsValid(object? value) =>
-        value is not string text || string.IsNullOrWhiteSpace(text) || InnerAttribute.IsValid(value);
+        value is not string text || string.IsNullOrWhiteSpace(text) || EmailFormat.IsValid(text);
 }

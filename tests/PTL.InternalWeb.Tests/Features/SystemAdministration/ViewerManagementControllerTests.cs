@@ -114,7 +114,7 @@ public class ViewerManagementControllerTests
         var (controller, api) = Arrange(Persisted(IdA, "Alan", "alan@example.com"));
         var model = Page(Row(IdA, "Alan", "alan@example.com"));
         model.EditIndex = 0;
-        model.Edit = new ViewerEditViewModel { Name = "  Alan Turing ", Email = " alan.turing@example.com " };
+        model.Edit = new ViewerEditViewModel { Name = "  Alan Turing ", Email = "alan.turing@example.com" };
 
         var result = PageModel(await controller.ViewerManagement(model, PendingListCommands.Update, 0, CancellationToken.None));
 
@@ -169,7 +169,7 @@ public class ViewerManagementControllerTests
     {
         var (controller, api) = Arrange();
         var model = Page(Row(IdA, "Alan", "alan@example.com"));
-        model.Add = new ViewerAddViewModel { Name = " Grace Hopper ", Email = " grace@example.com " };
+        model.Add = new ViewerAddViewModel { Name = " Grace Hopper ", Email = "grace@example.com" };
 
         var result = PageModel(await controller.ViewerManagement(model, PendingListCommands.Add, null, CancellationToken.None));
 
@@ -188,6 +188,7 @@ public class ViewerManagementControllerTests
     [InlineData("", "grace@example.com", "Add.Name", "Enter a name")]
     [InlineData("Grace", "", "Add.Email", "Enter an email address")]
     [InlineData("Grace", "nope", "Add.Email", "Enter an email address in the correct format")]
+    [InlineData("Grace", " grace@example.com ", "Add.Email", "Enter an email address in the correct format")]
     public async Task Add_Invalid_DoesNotAppendARowAndReportsTheFieldError(string name, string email, string key, string message)
     {
         var (controller, api) = Arrange();

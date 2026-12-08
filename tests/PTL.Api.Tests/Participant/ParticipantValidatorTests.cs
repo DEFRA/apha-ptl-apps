@@ -8,7 +8,7 @@ public class ParticipantValidatorTests
     {
         CustomerId = Guid.NewGuid(),
         SsoId = Guid.NewGuid(),
-        LabCode = "LAB-001",
+        LabCode = "1001",
         LabName = "Alpha Lab",
         LabTypeId = Guid.NewGuid(),
         ContactName = "Alice Example",
@@ -28,6 +28,99 @@ public class ParticipantValidatorTests
 
         Assert.True(result.IsValid);
         Assert.Empty(result.Errors);
+    }
+
+    [Theory]
+    [InlineData("LabName", 51)]
+    [InlineData("ContactName", 51)]
+    [InlineData("Organisation", 51)]
+    [InlineData("Address1", 101)]
+    [InlineData("Address2", 101)]
+    [InlineData("Address3", 101)]
+    [InlineData("Address4", 101)]
+    [InlineData("Address5", 101)]
+    [InlineData("Telephone", 21)]
+    [InlineData("Fax", 21)]
+    [InlineData("Email", 151)]
+    [InlineData("Email2", 151)]
+    [InlineData("Comments", 2001)]
+    public void Validate_ValueLongerThanLegacyLimit_ReturnsLengthError(string field, int length)
+    {
+        var participant = ValidActiveParticipant();
+        typeof(PTL.Core.Participant.Participant).GetProperty(field)!.SetValue(participant, new string('1', length));
+
+        var result = ParticipantValidator.Validate(participant);
+
+        Assert.Contains(result.Errors, e => e.Field == field && e.Message.Contains("must not exceed", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("LabName", 50)]
+    [InlineData("Address1", 100)]
+    [InlineData("Telephone", 20)]
+    [InlineData("Fax", 20)]
+    [InlineData("Comments", 2000)]
+    public void Validate_ValueAtLegacyLimit_ReturnsNoError(string field, int length)
+    {
+        var participant = ValidActiveParticipant();
+        typeof(PTL.Core.Participant.Participant).GetProperty(field)!.SetValue(participant, new string('1', length));
+
+        var result = ParticipantValidator.Validate(participant);
+
+        Assert.DoesNotContain(result.Errors, e => e.Field == field);
+    }
+
+    [Theory]
+    [InlineData("Telephone")]
+    [InlineData("Fax")]
+    public void Validate_PhoneWithLetters_ReturnsError(string field)
+    {
+        var participant = ValidActiveParticipant();
+        typeof(PTL.Core.Participant.Participant).GetProperty(field)!.SetValue(participant, "01234 abc");
+
+        var result = ParticipantValidator.Validate(participant);
+
+        Assert.Contains(result.Errors, e => e.Field == field && e.Message.Contains("not allowed", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Validate_PhoneWithLegacyPunctuation_ReturnsNoError()
+    {
+        var participant = ValidActiveParticipant();
+        participant.Telephone = "+44 (0)1234 567-89*#";
+        participant.Fax = string.Empty;
+
+        var result = ParticipantValidator.Validate(participant);
+
+        Assert.True(result.IsValid);
+    }
+
+    [Theory]
+    [InlineData("12345")]
+    [InlineData("LAB-1")]
+    [InlineData("12 4")]
+    public void Validate_LabCodeNotOneToFourDigits_ReturnsError(string labCode)
+    {
+        var participant = ValidActiveParticipant();
+        participant.LabCode = labCode;
+
+        var result = ParticipantValidator.Validate(participant);
+
+        Assert.Contains(result.Errors, e => e.Field == "LabCode" && e.Message == ParticipantValidator.LabCodeInvalidMessage);
+    }
+
+    [Theory]
+    [InlineData("1")]
+    [InlineData("0042")]
+    [InlineData("9999")]
+    public void Validate_LabCodeOneToFourDigits_ReturnsNoError(string labCode)
+    {
+        var participant = ValidActiveParticipant();
+        participant.LabCode = labCode;
+
+        var result = ParticipantValidator.Validate(participant);
+
+        Assert.DoesNotContain(result.Errors, e => e.Field == "LabCode");
     }
 
     [Theory]
@@ -99,6 +192,23 @@ public class ParticipantValidatorTests
 
         var result = ParticipantValidator.Validate(participant);
 
+        Assert.Contains(result.Errors, e => e.Field == "Email2");
+    }
+
+    [Theory]
+    [InlineData("a@b")]
+    [InlineData("user@example.c")]
+    [InlineData("user+tag@example.com")]
+    [InlineData("Test User <test@example.com>")]
+    public void Validate_EmailRejectedByLegacyRegex_ReturnsErrorsForBothEmails(string email)
+    {
+        var participant = ValidActiveParticipant();
+        participant.Email = email;
+        participant.Email2 = email;
+
+        var result = ParticipantValidator.Validate(participant);
+
+        Assert.Contains(result.Errors, e => e.Field == "Email");
         Assert.Contains(result.Errors, e => e.Field == "Email2");
     }
 

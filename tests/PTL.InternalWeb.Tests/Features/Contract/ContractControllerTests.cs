@@ -148,15 +148,14 @@ public class ContractControllerTests
     }
 
     [Fact]
-    public async Task Export_UnknownDocumentType_ReturnsFeatureNotAvailable()
+    public async Task Export_UnknownDocumentType_ReturnsNotFound()
     {
         var contractId = Guid.NewGuid();
         var controller = CreateController(new FakeContractApiClient { ContractResponse = SampleContract(contractId, Guid.NewGuid()) });
 
         var result = await controller.Export(contractId, "Something Else", CancellationToken.None);
 
-        var view = Assert.IsType<ViewResult>(result);
-        Assert.Equal("FeatureNotAvailable", view.ViewName);
+        Assert.IsType<NotFoundResult>(result);
     }
 
     [Fact]
