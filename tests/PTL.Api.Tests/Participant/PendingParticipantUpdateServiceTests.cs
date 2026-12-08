@@ -8,7 +8,7 @@ namespace PTL.Api.Tests.Participant;
 public class PendingParticipantUpdateServiceTests
 {
     private static ParticipantService CreateService(FakeParticipantRepository repository, FakePendingParticipantUpdateRepository? pendingRepository = null, FakeParticipantUpdateNotifier? notifier = null) =>
-        new(repository, pendingRepository ?? new FakePendingParticipantUpdateRepository(), notifier ?? new FakeParticipantUpdateNotifier(), new FakeParticipantViewerRepository(), new FakeViewerRepository(), NullLogger<ParticipantService>.Instance);
+        new(repository, pendingRepository ?? new FakePendingParticipantUpdateRepository(), notifier ?? new FakeParticipantUpdateNotifier(), new FakeParticipantViewerRepository(), new FakeViewerRepository(), new PTL.Api.Tests.Customer.FakeCustomerRepository(), NullLogger<ParticipantService>.Instance);
 
     private static ParticipantEntity ValidActiveParticipant() => new()
     {

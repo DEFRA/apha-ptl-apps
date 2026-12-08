@@ -100,7 +100,7 @@
                                 {
                                     <p id="Edit_Email-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> @emailError</p>
                                 }
-                                <input id="Edit_Email" name="Edit.Email" value="@editEmail"
+                                <input id="Edit_Email" name="Edit.Email" value="@editEmail" maxlength="150"
                                        class="govuk-input @(emailError is null ? "" : "govuk-input--error")"
                                        aria-describedby="@(emailError is null ? null : "Edit_Email-error")" />
                             </div>
@@ -144,7 +144,7 @@
 
     <fieldset class="govuk-fieldset" aria-labelledby="add-viewer-heading">
     <govuk-input asp-for="Add.Name" label="Name" maxlength="50" input-class="govuk-input govuk-input--width-20" />
-    <govuk-input asp-for="Add.Email" label="Email" input-class="govuk-input govuk-input--width-20" />
+    <govuk-input asp-for="Add.Email" label="Email" maxlength="150" input-class="govuk-input govuk-input--width-20" />
     <button class="govuk-button govuk-button--secondary" data-module="govuk-button" type="submit" formaction="@ButtonUrl(PendingListCommands.Add)">Add<span class="govuk-visually-hidden"> viewer</span></button>
     </fieldset>
 

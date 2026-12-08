@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using PTL.Core.Customer;
 using PTL.Core.Viewer;
 
 namespace PTL.Core.Participant;
@@ -9,6 +10,7 @@ public sealed class ParticipantService(
     IParticipantUpdateNotifier participantUpdateNotifier,
     IParticipantViewerRepository participantViewerRepository,
     IViewerRepository viewerRepository,
+    ICustomerRepository customerRepository,
     ILogger<ParticipantService> logger) : IParticipantService
 {
     // spiUpdatedParticipantDetailsEmail takes @Email varchar(100); tblUpdatedParticipantDetailsEmail.fldLabCode is varchar(8)
@@ -89,6 +91,8 @@ public sealed class ParticipantService(
             participant.ParticipantId = Guid.NewGuid();
         }
 
+        await ValidateAgainstOtherRecordsAsync(participant, cancellationToken);
+
         if (participant.SsoId == Guid.Empty)
         {
             participant.SsoId = Guid.NewGuid();
@@ -115,8 +119,14 @@ public sealed class ParticipantService(
         updatedFields.InactiveDate ??= updatedFields.IsActive ? null : DateTime.UtcNow;
 
         Validate(updatedFields);
+        await ValidateAgainstOtherRecordsAsync(updatedFields, cancellationToken);
 
         var updated = await participantRepository.UpdateAsync(updatedFields, cancellationToken);
+        if (updated is { IsActive: false })
+        {
+            await RemoveAllViewersAsync(participantId, cancellationToken);
+        }
+
         LogUpdatedParticipantMessage(logger, participantId, null);
         return updated;
     }
@@ -136,6 +146,7 @@ public sealed class ParticipantService(
         Validate(existing);
 
         var updated = await participantRepository.UpdateAsync(existing, cancellationToken);
+        await RemoveAllViewersAsync(participantId, cancellationToken);
         LogDeactivatedParticipantMessage(logger, participantId, null);
         return updated;
     }
@@ -153,6 +164,7 @@ public sealed class ParticipantService(
         existing.InactiveDate = null;
 
         Validate(existing);
+        await ValidateCustomerActiveAsync(existing, cancellationToken);
 
         var updated = await participantRepository.UpdateAsync(existing, cancellationToken);
         LogReactivatedParticipantMessage(logger, participantId, null);
@@ -165,6 +177,60 @@ public sealed class ParticipantService(
         if (!result.IsValid)
         {
             throw new ParticipantValidationException(result.Errors);
+        }
+    }
+
+    // Legacy ValidateLabCode: the code must not belong to any other participant, across all customers.
+    private async Task ValidateAgainstOtherRecordsAsync(Participant participant, CancellationToken cancellationToken)
+    {
+        var errors = new List<ParticipantValidationError>();
+
+        var otherLabCodes = await participantRepository.GetOtherLabCodesAsync(participant.ParticipantId, cancellationToken);
+        if (otherLabCodes.Contains(participant.LabCode, StringComparer.Ordinal))
+        {
+            errors.Add(new ParticipantValidationError(nameof(Participant.LabCode), ParticipantValidator.LabCodeInvalidMessage));
+        }
+
+        await AddCustomerInactiveErrorAsync(participant, errors, cancellationToken);
+
+        if (errors.Count > 0)
+        {
+            throw new ParticipantValidationException(errors);
+        }
+    }
+
+    private async Task ValidateCustomerActiveAsync(Participant participant, CancellationToken cancellationToken)
+    {
+        var errors = new List<ParticipantValidationError>();
+        await AddCustomerInactiveErrorAsync(participant, errors, cancellationToken);
+
+        if (errors.Count > 0)
+        {
+            throw new ParticipantValidationException(errors);
+        }
+    }
+
+    // Legacy ValidateCustomerActive: an active participant needs an active customer.
+    private async Task AddCustomerInactiveErrorAsync(Participant participant, List<ParticipantValidationError> errors, CancellationToken cancellationToken)
+    {
+        if (!participant.IsActive)
+        {
+            return;
+        }
+
+        var customer = await customerRepository.GetByIdAsync(participant.CustomerId, cancellationToken);
+        if (customer is { IsActive: false })
+        {
+            errors.Add(new ParticipantValidationError(nameof(Participant.IsActive), "The participant cannot be reactivated until their associated customer account is active"));
+        }
+    }
+
+    // Legacy Participant.aspx.vb ButtonSave_Click: an inactive participant keeps no viewers.
+    private async Task RemoveAllViewersAsync(Guid participantId, CancellationToken cancellationToken)
+    {
+        foreach (var link in await participantViewerRepository.GetByParticipantIdAsync(participantId, cancellationToken))
+        {
+            await participantViewerRepository.RemoveAsync(link.ViewerParticipantId, cancellationToken);
         }
     }
 

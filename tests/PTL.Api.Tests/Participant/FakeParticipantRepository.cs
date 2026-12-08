@@ -52,6 +52,12 @@ internal sealed class FakeParticipantRepository : IParticipantRepository
         return Task.FromResult<ParticipantEntity?>(Clone(participant));
     }
 
+    public Task<IReadOnlyList<string>> GetOtherLabCodesAsync(Guid participantId, CancellationToken cancellationToken = default)
+    {
+        IReadOnlyList<string> codes = _participants.Values.Where(p => p.ParticipantId != participantId).Select(p => p.LabCode).ToList();
+        return Task.FromResult(codes);
+    }
+
     private static ParticipantEntity Clone(ParticipantEntity source) => new()
     {
         ParticipantId = source.ParticipantId,

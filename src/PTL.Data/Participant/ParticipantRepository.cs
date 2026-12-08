@@ -52,6 +52,15 @@ public sealed class ParticipantRepository(IDbConnectionFactory connectionFactory
         return rowsAffected == 0 ? null : await GetByIdAsync(participant.ParticipantId, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<string>> GetOtherLabCodesAsync(Guid participantId, CancellationToken cancellationToken = default)
+    {
+        using var connection = connectionFactory.CreateConnection();
+
+        return (await connection.QueryAsync<string>(
+            "EXEC dbo.spgParticipantLabCode @ParticipantId",
+            new { ParticipantId = participantId })).ToList();
+    }
+
     private const string InsertSql =
         "EXEC dbo.spiParticipant @ParticipantId, @SsoId, @CustomerId, @LabCode, @LabName, @LabTypeId, @ContactName, @Organisation, @Address1, @Address2, @Address3, @Address4, @Address5, @CountryId, @Telephone, @Fax, @Email, @Email2, @Comments, @IsActive, @InactiveDate, @InactiveError, @InactiveErrorDate, @SsoIdExt";
 

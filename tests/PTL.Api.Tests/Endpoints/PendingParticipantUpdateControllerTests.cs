@@ -13,7 +13,7 @@ public class PendingParticipantUpdateControllerTests
 {
     private static ParticipantController CreateController(FakeParticipantRepository repository, FakePendingParticipantUpdateRepository pendingRepository)
     {
-        var controller = new ParticipantController(new ParticipantService(repository, pendingRepository, new PTL.Api.Tests.Notifications.FakeParticipantUpdateNotifier(), new FakeParticipantViewerRepository(), new FakeViewerRepository(), NullLogger<ParticipantService>.Instance), NullLogger<ParticipantController>.Instance);
+        var controller = new ParticipantController(new ParticipantService(repository, pendingRepository, new PTL.Api.Tests.Notifications.FakeParticipantUpdateNotifier(), new FakeParticipantViewerRepository(), new FakeViewerRepository(), new PTL.Api.Tests.Customer.FakeCustomerRepository(), NullLogger<ParticipantService>.Instance), NullLogger<ParticipantController>.Instance);
 
         var services = new ServiceCollection().AddMvc().Services.BuildServiceProvider();
         controller.ControllerContext = new ControllerContext

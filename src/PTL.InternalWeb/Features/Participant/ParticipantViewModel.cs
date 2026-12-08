@@ -112,10 +112,9 @@ public sealed class PendingParticipantUpdateFormViewModel
     public string? Comments { get; set; }
 }
 
-// Every ParticipantValidator (PTL.Core) rule is an unconditional primitive check (required/select/
-// email format) with no cross-field, conditional, or domain logic, so DataAnnotations here fully
-// mirror it - no IValidatableObject/Core delegation is needed. PTL.Core.Participant.ParticipantValidator
-// remains the authoritative check enforced by the API (ParticipantService), unchanged.
+// Primitive rules (required/select/length/character set/email format) are mirrored here with DataAnnotations.
+// Rules that need other records (lab code in use, customer active) are enforced only by the API
+// (ParticipantService) and come back as field errors.
 public sealed class ParticipantFormViewModel
 {
     public Guid? ParticipantId { get; set; }
@@ -127,10 +126,12 @@ public sealed class ParticipantFormViewModel
 
     [Display(Name = "Lab code")]
     [Required(ErrorMessage = "Enter a lab code")]
+    [RegularExpression(@"^[0-9]{1,4}$", ErrorMessage = "Lab code is invalid or already in use")]
     public string? LabCode { get; set; } = string.Empty;
 
     [Display(Name = "Lab name")]
     [Required(ErrorMessage = "Enter a lab name")]
+    [StringLength(50, ErrorMessage = "Lab name must not exceed 50 characters")]
     public string? LabName { get; set; } = string.Empty;
 
     public Guid? LabTypeId { get; set; }
@@ -140,27 +141,34 @@ public sealed class ParticipantFormViewModel
 
     [Display(Name = "Contact name")]
     [Required(ErrorMessage = "Enter a contact name")]
+    [StringLength(50, ErrorMessage = "Contact name must not exceed 50 characters")]
     public string? ContactName { get; set; } = string.Empty;
 
     [Display(Name = "Organisation name")]
     [Required(ErrorMessage = "Enter an organisation name")]
+    [StringLength(50, ErrorMessage = "Organisation name must not exceed 50 characters")]
     public string? Organisation { get; set; } = string.Empty;
 
     [Display(Name = "Address line 1")]
     [Required(ErrorMessage = "Enter address line 1")]
+    [StringLength(100, ErrorMessage = "Address line 1 must not exceed 100 characters")]
     public string? Address1 { get; set; } = string.Empty;
 
     [Display(Name = "Address line 2")]
     [Required(ErrorMessage = "Enter address line 2")]
+    [StringLength(100, ErrorMessage = "Address line 2 must not exceed 100 characters")]
     public string? Address2 { get; set; } = string.Empty;
 
     [Display(Name = "Address line 3")]
+    [StringLength(100, ErrorMessage = "Address line 3 must not exceed 100 characters")]
     public string? Address3 { get; set; } = string.Empty;
 
     [Display(Name = "Address line 4")]
+    [StringLength(100, ErrorMessage = "Address line 4 must not exceed 100 characters")]
     public string? Address4 { get; set; } = string.Empty;
 
     [Display(Name = "Address line 5")]
+    [StringLength(100, ErrorMessage = "Address line 5 must not exceed 100 characters")]
     public string? Address5 { get; set; } = string.Empty;
 
     [Display(Name = "Country")]
@@ -172,21 +180,28 @@ public sealed class ParticipantFormViewModel
 
     [Display(Name = "Telephone")]
     [Required(ErrorMessage = "Enter a telephone number")]
+    [StringLength(20, ErrorMessage = "Telephone must not exceed 20 characters")]
+    [RegularExpression(@"^[ 0-9\+\-\(\)\*\#]*$", ErrorMessage = "Telephone contains characters that are not allowed")]
     public string? Telephone { get; set; } = string.Empty;
 
     [Display(Name = "Fax")]
+    [StringLength(20, ErrorMessage = "Fax must not exceed 20 characters")]
+    [RegularExpression(@"^[ 0-9\+\-\(\)\*\#]*$", ErrorMessage = "Fax contains characters that are not allowed")]
     public string? Fax { get; set; } = string.Empty;
 
     [Display(Name = "Email")]
     [Required(ErrorMessage = "Enter an email address")]
+    [StringLength(150, ErrorMessage = "Email must not exceed 150 characters")]
     [OptionalEmailAddress(ErrorMessage = "Enter a valid email address")]
     public string? Email { get; set; } = string.Empty;
 
     [Display(Name = "Alternative email")]
+    [StringLength(150, ErrorMessage = "Alternative email must not exceed 150 characters")]
     [OptionalEmailAddress(ErrorMessage = "Enter a valid alternative email address")]
     public string? Email2 { get; set; } = string.Empty;
 
     [Display(Name = "Other Packaging Requirements")]
+    [StringLength(2000, ErrorMessage = "Other Packaging Requirements must not exceed 2000 characters")]
     public string? Comments { get; set; } = string.Empty;
 
     // S6964 (value-type controller-action input) suppressed: this is an HTML checkbox, where an

@@ -45,7 +45,7 @@ public class ParticipantFormViewModelTests
     {
         var model = new PTL.InternalWeb.Features.Participant.ParticipantFormViewModel
         {
-            LabCode = "LAB-01",
+            LabCode = "1001",
             LabName = "Laboratory 1",
             ContactName = "Contact Name",
             Organisation = "Organisation Name",
@@ -65,7 +65,7 @@ public class ParticipantFormViewModelTests
     {
         var model = new PTL.InternalWeb.Features.Participant.ParticipantFormViewModel
         {
-            LabCode = "LAB-01",
+            LabCode = "1001",
             LabName = "Laboratory 1",
             ContactName = "Contact Name",
             Organisation = "Organisation Name",
@@ -86,7 +86,7 @@ public class ParticipantFormViewModelTests
     {
         var model = new PTL.InternalWeb.Features.Participant.ParticipantFormViewModel
         {
-            LabCode = "LAB-01",
+            LabCode = "1001",
             LabName = "Laboratory 1",
             ContactName = "Contact Name",
             Organisation = "Organisation Name",
@@ -100,6 +100,69 @@ public class ParticipantFormViewModelTests
         var errors = Validate(model);
 
         Assert.Empty(errors);
+    }
+
+    private static PTL.InternalWeb.Features.Participant.ParticipantFormViewModel ValidModel() => new()
+    {
+        LabCode = "1001",
+        LabName = "Laboratory 1",
+        ContactName = "Contact Name",
+        Organisation = "Organisation Name",
+        Address1 = "Address Line 1",
+        Address2 = "Address Line 2",
+        CountryId = Guid.NewGuid(),
+        Telephone = "01234567890",
+        Email = "test@example.com"
+    };
+
+    [Theory]
+    [InlineData("LabName", 51)]
+    [InlineData("ContactName", 51)]
+    [InlineData("Organisation", 51)]
+    [InlineData("Address1", 101)]
+    [InlineData("Address2", 101)]
+    [InlineData("Address3", 101)]
+    [InlineData("Address4", 101)]
+    [InlineData("Address5", 101)]
+    [InlineData("Telephone", 21)]
+    [InlineData("Fax", 21)]
+    [InlineData("Email", 151)]
+    [InlineData("Email2", 151)]
+    [InlineData("Comments", 2001)]
+    public void Validate_ValueLongerThanLegacyLimit_ReturnsLengthError(string field, int length)
+    {
+        var model = ValidModel();
+        model.GetType().GetProperty(field)!.SetValue(model, new string('1', length));
+
+        var errors = Validate(model);
+
+        Assert.Contains(errors, e => e.MemberNames.Contains(field) && e.ErrorMessage!.Contains("must not exceed", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("Telephone")]
+    [InlineData("Fax")]
+    public void Validate_PhoneWithLetters_ReturnsError(string field)
+    {
+        var model = ValidModel();
+        model.GetType().GetProperty(field)!.SetValue(model, "01234 abc");
+
+        var errors = Validate(model);
+
+        Assert.Contains(errors, e => e.MemberNames.Contains(field));
+    }
+
+    [Theory]
+    [InlineData("12345")]
+    [InlineData("LAB-1")]
+    public void Validate_LabCodeNotOneToFourDigits_ReturnsError(string labCode)
+    {
+        var model = ValidModel();
+        model.LabCode = labCode;
+
+        var errors = Validate(model);
+
+        Assert.Contains(errors, e => e.MemberNames.Contains("LabCode"));
     }
 
     [Fact]

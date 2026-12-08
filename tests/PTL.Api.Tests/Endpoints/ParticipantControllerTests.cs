@@ -24,6 +24,7 @@ public class ParticipantControllerTests
                 new PTL.Api.Tests.Notifications.FakeParticipantUpdateNotifier(),
                 participantViewerRepository ?? new FakeParticipantViewerRepository(),
                 viewerRepository ?? new FakeViewerRepository(),
+                new PTL.Api.Tests.Customer.FakeCustomerRepository(),
                 NullLogger<ParticipantService>.Instance),
             NullLogger<ParticipantController>.Instance);
 
@@ -36,10 +37,12 @@ public class ParticipantControllerTests
         return controller;
     }
 
+    private static int _labCodeSequence = 2000;
+
     private static ParticipantRequest ValidCreateRequest(Guid customerId, string labName = "Sample Lab") => new(
         CustomerId: customerId,
         SsoId: Guid.NewGuid(),
-        LabCode: "LAB-001",
+        LabCode: Interlocked.Increment(ref _labCodeSequence).ToString(System.Globalization.CultureInfo.InvariantCulture),
         LabName: labName,
         LabTypeId: Guid.NewGuid(),
         ContactName: "Alice Example",

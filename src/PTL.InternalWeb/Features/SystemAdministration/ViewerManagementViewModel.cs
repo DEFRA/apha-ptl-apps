@@ -52,9 +52,11 @@ public sealed class ViewerRowViewModel
 public sealed class ViewerAddViewModel
 {
     [Required(ErrorMessage = "Enter a name")]
+    [StringLength(50, ErrorMessage = "Name must not exceed 50 characters")]
     public string Name { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Enter an email address")]
+    [StringLength(150, ErrorMessage = "Email address must not exceed 150 characters")]
     [OptionalEmailAddress(ErrorMessage = "Enter an email address in the correct format")]
     public string Email { get; set; } = string.Empty;
 }
@@ -65,9 +67,11 @@ public sealed class ViewerAddViewModel
 public sealed class ViewerEditViewModel
 {
     [Required(ErrorMessage = "Enter a name")]
+    [StringLength(50, ErrorMessage = "Name must not exceed 50 characters")]
     public string Name { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Enter an email address")]
+    [StringLength(150, ErrorMessage = "Email address must not exceed 150 characters")]
     [OptionalEmailAddress(ErrorMessage = "Enter an email address in the correct format")]
     public string Email { get; set; } = string.Empty;
 }

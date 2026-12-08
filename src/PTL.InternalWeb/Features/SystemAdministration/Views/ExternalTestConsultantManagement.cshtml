@@ -83,6 +83,7 @@
                     {
                         var nameError = FirstError("Edit.Name");
                         var emailError = FirstError("Edit.Email");
+                        var departmentError = FirstError("Edit.Department");
 
                         <td class="govuk-table__cell">
                             <div class="govuk-form-group govuk-!-margin-bottom-0 @(nameError is null ? "" : "govuk-form-group--error")">
@@ -97,9 +98,15 @@
                             </div>
                         </td>
                         <td class="govuk-table__cell">
-                            <div class="govuk-form-group govuk-!-margin-bottom-0">
+                            <div class="govuk-form-group govuk-!-margin-bottom-0 @(departmentError is null ? "" : "govuk-form-group--error")">
                                 <label class="govuk-visually-hidden" for="Edit_Department">Department</label>
-                                <input id="Edit_Department" name="Edit.Department" value="@Model.Edit.Department" maxlength="50" class="govuk-input" />
+                                @if (departmentError is not null)
+                                {
+                                    <p id="Edit_Department-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> @departmentError</p>
+                                }
+                                <input id="Edit_Department" name="Edit.Department" value="@Model.Edit.Department" maxlength="50"
+                                       class="govuk-input @(departmentError is null ? "" : "govuk-input--error")"
+                                       aria-describedby="@(departmentError is null ? null : "Edit_Department-error")" />
                             </div>
                         </td>
                         <td class="govuk-table__cell">
@@ -109,7 +116,7 @@
                                 {
                                     <p id="Edit_Email-error" class="govuk-error-message"><span class="govuk-visually-hidden">Error:</span> @emailError</p>
                                 }
-                                <input id="Edit_Email" name="Edit.Email" value="@Model.Edit.Email"
+                                <input id="Edit_Email" name="Edit.Email" value="@Model.Edit.Email" maxlength="150"
                                        class="govuk-input @(emailError is null ? "" : "govuk-input--error")"
                                        aria-describedby="@(emailError is null ? null : "Edit_Email-error")" />
                             </div>
@@ -165,7 +172,7 @@
     <fieldset class="govuk-fieldset" aria-labelledby="add-test-consultant-heading">
     <govuk-input asp-for="Add.Name" label="Name" maxlength="50" input-class="govuk-input govuk-input--width-20" />
     <govuk-input asp-for="Add.Department" label="Department" maxlength="50" input-class="govuk-input govuk-input--width-20" />
-    <govuk-input asp-for="Add.Email" label="Email" input-class="govuk-input govuk-input--width-20" />
+    <govuk-input asp-for="Add.Email" label="Email" maxlength="150" input-class="govuk-input govuk-input--width-20" />
     <button class="govuk-button govuk-button--secondary" data-module="govuk-button" type="submit" formaction="@ButtonUrl(PendingListCommands.Add)">Add<span class="govuk-visually-hidden"> test consultant</span></button>
     </fieldset>
 
