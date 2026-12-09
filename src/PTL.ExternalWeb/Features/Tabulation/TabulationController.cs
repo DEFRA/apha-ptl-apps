@@ -119,7 +119,8 @@ public sealed partial class TabulationController(
 
         try
         {
-            var model = new TabulationReportPageViewModel(report);
+            var charts = await GetAssessmentChartsAsync(publishedTabulationId, report, cancellationToken);
+            var model = new TabulationReportPageViewModel(report, AssessmentCharts: charts);
             var pdf = await tabulationPdfService.GenerateAsync(ControllerContext, model, cancellationToken);
             Response.Headers.ContentDisposition = $"inline; filename=\"{BuildPdfFileName(report)}\"";
             return File(pdf, "application/pdf");
@@ -129,6 +130,23 @@ public sealed partial class TabulationController(
             LogPdfGenerationFailed(exception, publishedTabulationId);
             return StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
+    }
+
+    // Legacy drew a chart for each test whose assessment had been submitted.
+    private async Task<IReadOnlyList<TabulationAssessmentChart>> GetAssessmentChartsAsync(
+        Guid publishedTabulationId, TabulationReportResponse report, CancellationToken cancellationToken)
+    {
+        var charts = new List<TabulationAssessmentChart>();
+        foreach (var table in report.Tables.Where(t => t.AssessmentTestId is not null))
+        {
+            var results = await distributionApiClient.GetAssessmentResultsForUserAsync(publishedTabulationId, table.AssessmentTestId!.Value, Caller(), cancellationToken);
+            if (results is { IsAssessmentSubmitted: true })
+            {
+                charts.Add(new TabulationAssessmentChart(table.Caption, results));
+            }
+        }
+
+        return charts;
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Failed to generate tabulation PDF for published tabulation {PublishedTabulationId}.")]

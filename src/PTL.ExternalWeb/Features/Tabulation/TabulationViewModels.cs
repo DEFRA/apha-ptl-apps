@@ -31,7 +31,11 @@ public sealed record TabulationListViewModel(
 public sealed record TabulationReportPageViewModel(
     TabulationReportResponse Report,
     string? ReturnUrl = null,
-    IReadOnlyList<TabulationTestSections>? Tests = null);
+    IReadOnlyList<TabulationTestSections>? Tests = null,
+    IReadOnlyList<TabulationAssessmentChart>? AssessmentCharts = null);
+
+/// <summary>One bar chart in the PDF (legacy GeneratePdf.AddTabulationBarCharts): a submitted assessment's score frequencies for one test.</summary>
+public sealed record TabulationAssessmentChart(string TestName, AssessmentResultsResponse Results);
 
 public sealed record TabulationTestSections(string TestName, Guid? AssessmentTestId, IReadOnlyList<TabulationAccordionSection> Sections);
 

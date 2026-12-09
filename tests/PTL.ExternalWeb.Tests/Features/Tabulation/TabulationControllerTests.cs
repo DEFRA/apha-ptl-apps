@@ -54,6 +54,63 @@ public class TabulationControllerTests
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, Assert.IsType<StatusCodeResult>(result).StatusCode);
     }
 
+    private static async Task<TabulationPdfViewModel> RenderedPdfModelAsync(
+        PTL.Contracts.Distribution.TabulationReportResponse report, PTL.Contracts.Distribution.AssessmentResultsResponse? results, FakeDistributionApiClient? api = null)
+    {
+        api ??= new FakeDistributionApiClient();
+        api.PublishedTabulation = report;
+        api.AssessmentResults = results;
+        var viewRenderer = new FakeRazorViewRenderer("<html></html>");
+        var service = new TabulationPdfService(viewRenderer, new FakeHtmlToPdfRenderer("%PDF-1.7"u8.ToArray()), new FakeWebHostEnvironment());
+
+        await CreateController(api, service).GeneratePdf(Guid.NewGuid(), CancellationToken.None);
+
+        return Assert.IsType<TabulationPdfViewModel>(viewRenderer.LastModel);
+    }
+
+    private static PTL.Contracts.Distribution.AssessmentResultsResponse AssessmentResults(bool submitted) => new(
+        submitted,
+        ["Bar chart shows the frequency of assessment scores", "Scheme: Brucella"],
+        "Assessment Score",
+        "Frequency",
+        [new PTL.Contracts.Distribution.AssessmentScoreFrequencyResponse(3, "Pass", 4)]);
+
+    [Fact]
+    public async Task GeneratePdf_ForASubmittedAssessment_PassesItsChartToTheView()
+    {
+        var testId = Guid.NewGuid();
+        var report = Report(Guid.NewGuid()) with { Tables = [new PTL.Contracts.Distribution.TabulationTableResponse("Test A", [], testId)] };
+        var results = AssessmentResults(submitted: true);
+
+        var model = await RenderedPdfModelAsync(report, results);
+
+        var chart = Assert.Single(model.Page.AssessmentCharts!);
+        Assert.Equal("Test A", chart.TestName);
+        Assert.Same(results, chart.Results);
+    }
+
+    [Fact]
+    public async Task GeneratePdf_ForAnAssessmentNotYetSubmitted_DrawsNoChart()
+    {
+        var report = Report(Guid.NewGuid()) with { Tables = [new PTL.Contracts.Distribution.TabulationTableResponse("Test A", [], Guid.NewGuid())] };
+
+        var model = await RenderedPdfModelAsync(report, AssessmentResults(submitted: false));
+
+        Assert.Empty(model.Page.AssessmentCharts!);
+    }
+
+    [Fact]
+    public async Task GeneratePdf_WithNoAssessmentTests_DoesNotRequestAssessmentResults()
+    {
+        var api = new FakeDistributionApiClient();
+        var report = Report(Guid.NewGuid()) with { Tables = [new PTL.Contracts.Distribution.TabulationTableResponse("Test A", [], null)] };
+
+        var model = await RenderedPdfModelAsync(report, AssessmentResults(submitted: true), api);
+
+        Assert.Empty(model.Page.AssessmentCharts!);
+        Assert.Single(api.TabulationCallers);
+    }
+
     [Fact]
     public async Task TabulationPdfService_PassesFooterPagingAndPrintMarginsToRenderer()
     {

@@ -176,6 +176,29 @@
             margin: 0;
         }
 
+        .ptl-pdf-charts {
+            break-before: page;
+        }
+
+        .ptl-pdf-chart-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 520px);
+            gap: 24px;
+        }
+
+        .ptl-pdf-chart {
+            margin: 0;
+            break-inside: avoid;
+        }
+
+        .ptl-pdf-chart-titles {
+            margin: 0 0 8px;
+            padding: 0;
+            list-style: none;
+            font-size: 9pt;
+            font-weight: bold;
+        }
+
         .govuk-visually-hidden {
             position: absolute !important;
             width: 1px;
@@ -452,6 +475,28 @@
         @if (report.Attachment is not null)
         {
             <p><strong>Supporting Document: </strong>@report.Attachment.FileName</p>
+        }
+
+        @if (Model.Page.AssessmentCharts is { Count: > 0 } charts)
+        {
+            <section class="ptl-pdf-charts">
+                <h2>Bar charts show the frequency of assessment scores for Tests</h2>
+                <div class="ptl-pdf-chart-grid">
+                    @for (var i = 0; i < charts.Count; i++)
+                    {
+                        var chart = charts[i];
+                        <figure class="ptl-pdf-chart">
+                            <ul class="ptl-pdf-chart-titles">
+                                @foreach (var title in chart.Results.Titles.Skip(1).Where(t => !string.IsNullOrWhiteSpace(t)))
+                                {
+                                    <li>@title</li>
+                                }
+                            </ul>
+                            <govuk-assessment-chart results="chart.Results" id-prefix="@("assessment-chart-" + (i + 1))" />
+                        </figure>
+                    }
+                </div>
+            </section>
         }
 
         @if (report.Signatory is not null || report.ShowUkasLogo)
