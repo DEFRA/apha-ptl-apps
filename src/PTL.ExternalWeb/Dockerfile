@@ -8,6 +8,7 @@ WORKDIR /src
 # PTL.Auth.Cidm directly (CIDM OpenID Connect authentication).
 # All referenced .csproj files must be copied before restore so transitive
 # ProjectReference restores can resolve correctly and use cache invalidation.
+COPY ["Directory.Build.props", "./"]
 COPY ["src/PTL.ExternalWeb/PTL.ExternalWeb.csproj", "src/PTL.ExternalWeb/"]
 COPY ["src/PTL.ApiClient/PTL.ApiClient.csproj", "src/PTL.ApiClient/"]
 COPY ["src/PTL.Auth.Cidm/PTL.Auth.Cidm.csproj", "src/PTL.Auth.Cidm/"]
