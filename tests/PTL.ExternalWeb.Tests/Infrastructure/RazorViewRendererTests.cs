@@ -91,6 +91,41 @@ public class RazorViewRendererTests : IClassFixture<PtlExternalWebTestFactory>
     }
 
     [Fact]
+    public async Task RenderAsync_ReportPdfWithAssessmentCharts_RendersTheBarChartSection()
+    {
+        using var scope = factory.Services.CreateScope();
+        var renderer = scope.ServiceProvider.GetRequiredService<IRazorViewRenderer>();
+        var results = new AssessmentResultsResponse(
+            true,
+            ["Bar chart shows the frequency of assessment scores", "Scheme: Brucella", "Average score: 3.5"],
+            "Assessment Score",
+            "Frequency",
+            [new AssessmentScoreFrequencyResponse(3, "Pass", 4)]);
+        var page = Model().Page with { AssessmentCharts = [new TabulationAssessmentChart("Test A", results), new TabulationAssessmentChart("Test B", results)] };
+
+        var html = await renderer.RenderAsync(ActionContextFor(scope, controller: "Tabulation"), PdfViewPath, new TabulationPdfViewModel(page, UkasLogoDataUri: null));
+
+        Assert.Contains("Bar charts show the frequency of assessment scores for Tests", html, StringComparison.Ordinal);
+        Assert.Contains("<li>Scheme: Brucella</li>", html, StringComparison.Ordinal);
+        Assert.Contains("<li>Average score: 3.5</li>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Bar chart shows the frequency of assessment scores</li>", html, StringComparison.Ordinal);
+        Assert.Contains("assessment-chart-1-title", html, StringComparison.Ordinal);
+        Assert.Contains("assessment-chart-2-title", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RenderAsync_ReportPdfWithoutAssessmentCharts_OmitsTheBarChartSection()
+    {
+        using var scope = factory.Services.CreateScope();
+        var renderer = scope.ServiceProvider.GetRequiredService<IRazorViewRenderer>();
+
+        var html = await renderer.RenderAsync(ActionContextFor(scope, controller: "Tabulation"), PdfViewPath, Model());
+
+        Assert.DoesNotContain("<section class=\"ptl-pdf-charts\">", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<svg", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task RenderAsync_WithAViewNameAndControllerRoute_FindsTheViewThroughTheActionContext()
     {
         using var scope = factory.Services.CreateScope();
