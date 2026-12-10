@@ -8,6 +8,7 @@ WORKDIR /src
 # OpenID Connect authentication), so their .csproj files must be copied here too - otherwise
 # restore fails on the ProjectReference and the cache layer below is never invalidated when
 # either dependency changes.
+COPY ["Directory.Build.props", "./"]
 COPY ["src/PTL.InternalWeb/PTL.InternalWeb.csproj", "src/PTL.InternalWeb/"]
 COPY ["src/PTL.ApiClient/PTL.ApiClient.csproj", "src/PTL.ApiClient/"]
 COPY ["src/PTL.Auth.Entra/PTL.Auth.Entra.csproj", "src/PTL.Auth.Entra/"]
