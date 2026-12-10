@@ -33,6 +33,7 @@ There is no journal table, so track what has been run here:
 | 0016-ClearSsoIdExtOnEmailChange.sql | | | | |
 | 0017-ExtendSpgTabulationsForSsoIdExt.sql | | | | |
 | 0018-ClearExternalIdentityOnParticipantAnonymisation.sql | | | | |
+| 0019-LabUserInactiveRetention.sql | | | | |
 
 If this grows to the point where manually tracking applied scripts becomes error-prone, introduce
 a proper migration tool (e.g. DbUp) pointed at this same `Scripts` folder rather than changing how
