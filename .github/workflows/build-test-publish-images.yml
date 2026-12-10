@@ -465,8 +465,8 @@ jobs:
             }
             $daysLeft = [int][math]::Floor(($cert.NotAfter.ToUniversalTime() - [DateTime]::UtcNow).TotalDays)
             Write-Host "$($item.Secret): $($cert.Subject), expires $($cert.NotAfter.ToString('yyyy-MM-dd')) ($daysLeft days)"
-            if ($daysLeft -lt 0) {
-              throw "Certificate in $($item.Secret) expired on $($cert.NotAfter.ToString('yyyy-MM-dd')). Update the secret."
+            if ($daysLeft -lt 14) {
+              throw "Certificate in $($item.Secret) expires on $($cert.NotAfter.ToString('yyyy-MM-dd')) ($daysLeft days left, minimum 14). Update the secret."
             }
             if ($daysLeft -lt 30) {
               Write-Host "::warning::Certificate in $($item.Secret) expires in $daysLeft days. Update the secret before then."
@@ -854,8 +854,8 @@ jobs:
             }
             $daysLeft = [int][math]::Floor(($cert.NotAfter.ToUniversalTime() - [DateTime]::UtcNow).TotalDays)
             Write-Host "$($item.Secret): $($cert.Subject), expires $($cert.NotAfter.ToString('yyyy-MM-dd')) ($daysLeft days)"
-            if ($daysLeft -lt 0) {
-              throw "Certificate in $($item.Secret) expired on $($cert.NotAfter.ToString('yyyy-MM-dd')). Update the secret."
+            if ($daysLeft -lt 14) {
+              throw "Certificate in $($item.Secret) expires on $($cert.NotAfter.ToString('yyyy-MM-dd')) ($daysLeft days left, minimum 14). Update the secret."
             }
             if ($daysLeft -lt 30) {
               Write-Host "::warning::Certificate in $($item.Secret) expires in $daysLeft days. Update the secret before then."
