@@ -412,9 +412,8 @@ jobs:
     if: >-
       needs.changes.outputs.components != '[]' &&
       (github.event_name == 'pull_request' || github.ref != 'refs/heads/main')
-    runs-on: windows-2022
-    # The externalweb image's full Windows Server base is much larger than Server Core, so building it takes longer.
-    timeout-minutes: 35
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
     strategy:
@@ -439,135 +438,37 @@ jobs:
       # from a GitHub secret so the build context has it before `docker build` runs.
       - name: Install FortiGate TLS-inspection CA certificates
         id: fortigate-ca
-        shell: pwsh
-        env:
-          FORTIGATE_ROOT_CA_CERT_BASE64: ${{ secrets.FORTIGATE_ROOT_CA_CERT_BASE64 }}
-          FORTIGATE_CA_CERT_BASE64: ${{ secrets.FORTIGATE_CA_CERT_BASE64 }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          $certDir = Join-Path $env:GITHUB_WORKSPACE "build/certs"
-          New-Item -ItemType Directory -Force -Path $certDir | Out-Null
-          $items = @(
-            @{ Secret = "FORTIGATE_ROOT_CA_CERT_BASE64"; File = "fortigate-root-ca.cer"; Output = "root_thumbprint" },
-            @{ Secret = "FORTIGATE_CA_CERT_BASE64"; File = "fortigate-ca.cer"; Output = "thumbprint" }
-          )
-          foreach ($item in $items) {
-            $value = [Environment]::GetEnvironmentVariable($item.Secret)
-            if ([string]::IsNullOrWhiteSpace($value)) {
-              throw "$($item.Secret) is not set or not visible to this job (fork and Dependabot PRs receive no secrets)."
-            }
-            $bytes = [System.Convert]::FromBase64String($value)
-            $text = [System.Text.Encoding]::ASCII.GetString($bytes)
-            $cert = if ($text -match '-----BEGIN CERTIFICATE-----') {
-              [System.Security.Cryptography.X509Certificates.X509Certificate2]::CreateFromPem($text)
-            } else {
-              [System.Security.Cryptography.X509Certificates.X509Certificate2]::new([byte[]]$bytes)
-            }
-            $daysLeft = [int][math]::Floor(($cert.NotAfter.ToUniversalTime() - [DateTime]::UtcNow).TotalDays)
-            Write-Host "$($item.Secret): $($cert.Subject), expires $($cert.NotAfter.ToString('yyyy-MM-dd')) ($daysLeft days)"
-            if ($daysLeft -lt 14) {
-              throw "Certificate in $($item.Secret) expires on $($cert.NotAfter.ToString('yyyy-MM-dd')) ($daysLeft days left, minimum 14). Update the secret."
-            }
-            if ($daysLeft -lt 30) {
-              Write-Host "::warning::Certificate in $($item.Secret) expires in $daysLeft days. Update the secret before then."
-            }
-            [System.IO.File]::WriteAllBytes((Join-Path $certDir $item.File), $bytes)
-            "$($item.Output)=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-          }
-
-      # The Windows Docker builder cannot use the Linux BuildKit NuGet cache mount.
-      # Modify only a temporary Dockerfile, never the committed file.
-      - name: Prepare Windows-compatible Dockerfile
-        id: prepared-dockerfile
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $sourceDockerfile = Join-Path $env:GITHUB_WORKSPACE $env:DOCKERFILE
-          if (-not (Test-Path -LiteralPath $sourceDockerfile)) {
-            throw "Dockerfile does not exist: $sourceDockerfile"
-          }
-          $buildDockerfile = Join-Path $env:RUNNER_TEMP "Dockerfile-${{ matrix.component }}"
-          $content = [System.IO.File]::ReadAllText($sourceDockerfile)
-          $mountPattern = '(?m)^([ \t]*RUN)[ \t]+--mount=type=cache,target=/root/\.nuget/packages(?:[ \t]*[\\`]\r?\n[ \t]*|[ \t]+)'
-          $updatedContent = [System.Text.RegularExpressions.Regex]::Replace($content, $mountPattern, '$1 ')
-          if ($updatedContent -match '(?m)^[ \t]*RUN[ \t]+--mount=type=cache,target=/root/\.nuget/packages') {
-            throw "The unsupported NuGet cache mount could not be removed safely."
-          }
-          if ($updatedContent -ne $content) {
-            Write-Warning "Removed the unsupported Linux NuGet cache mount from the temporary Dockerfile."
-          }
-          $utf8WithoutBom = [System.Text.UTF8Encoding]::new($false)
-          [System.IO.File]::WriteAllText($buildDockerfile, $updatedContent, $utf8WithoutBom)
-          "path=$buildDockerfile" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-
-      - name: Start Docker service
-        shell: pwsh
-        run: |
-          Start-Service -Name Docker -ErrorAction SilentlyContinue
-          for ($attempt = 1; $attempt -le 30; $attempt++) {
-            docker info *> $null
-            if ($LASTEXITCODE -eq 0) {
-              Write-Host "Docker is running"
-              exit 0
-            }
-            Start-Sleep -Seconds 1
-          }
-          throw "Docker failed to start after 30 attempts"
-
-      - name: Pre-pull final-stage base image in the background
-        continue-on-error: true
-        uses: ./.github/actions/prepull-final-base-image
+        uses: ./.github/actions/install-fortigate-ca
         with:
-          dockerfile: ${{ steps.prepared-dockerfile.outputs.path }}
+          root-ca-cert-base64: ${{ secrets.FORTIGATE_ROOT_CA_CERT_BASE64 }}
+          ca-cert-base64: ${{ secrets.FORTIGATE_CA_CERT_BASE64 }}
 
+      # ubuntu-latest ships Docker with BuildKit enabled, so the Dockerfiles' --mount=type=cache works as is.
+      # --pull forces fresh base images: the floating dotnet 10.0-noble tags and any image cached on
+      # the runner would otherwise keep shipping an older, vulnerable runtime.
+      # --platform, --provenance and --sbom keep the pushed image a single linux/amd64 manifest. Without
+      # them a builder can publish an OCI image index with extra attestation entries, which Amazon
+      # Inspector enhanced scanning reports as UnsupportedImageError.
       - name: Build container without publishing
-        shell: pwsh
-        env:
-          BUILD_DOCKERFILE: ${{ steps.prepared-dockerfile.outputs.path }}
+        shell: bash
         run: |
-          $ErrorActionPreference = "Stop"
-          if ([string]::IsNullOrWhiteSpace($env:BUILD_DOCKERFILE) -or
-              -not (Test-Path -LiteralPath $env:BUILD_DOCKERFILE)) {
-            throw "The prepared Dockerfile path is missing or invalid."
-          }
-          $preparedContent = [System.IO.File]::ReadAllText($env:BUILD_DOCKERFILE)
-          if ($preparedContent -match '--mount=type=cache,target=/root/\.nuget/packages') {
-            throw "The prepared Dockerfile still contains the unsupported NuGet cache mount."
-          }
-          # --pull forces fresh base images: the floating dotnet 10.0 tags and any image cached on
-          # the runner would otherwise keep shipping an older, vulnerable runtime.
-          $dockerArgs = @(
-            "build", "--pull", "--file", $env:BUILD_DOCKERFILE,
-            "--tag", "ptl-${{ matrix.component }}:$env:GITHUB_SHA",
-            "--label", "org.opencontainers.image.revision=$env:GITHUB_SHA",
-            "--label", "org.opencontainers.image.source=https://github.com/$env:GITHUB_REPOSITORY",
-            "."
-          )
-          docker @dockerArgs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          docker build \
+            --pull \
+            --platform linux/amd64 \
+            --provenance=false \
+            --sbom=false \
+            --file "${{ env.DOCKERFILE }}" \
+            --tag "ptl-${{ matrix.component }}:${GITHUB_SHA}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            .
 
       - name: Verify FortiGate CA chain is trusted in image
-        shell: pwsh
-        env:
-          ROOT_THUMBPRINT: ${{ steps.fortigate-ca.outputs.root_thumbprint }}
-          SUBCA_THUMBPRINT: ${{ steps.fortigate-ca.outputs.thumbprint }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          $image = "ptl-${{ matrix.component }}:$env:GITHUB_SHA"
-          $check = @'
-          $root = Get-ChildItem Cert:\LocalMachine\Root | Where-Object Thumbprint -eq $env:ROOT_THUMBPRINT
-          if (-not $root) { 'Root CA is missing from the Root store.'; exit 1 }
-          $sub = Get-ChildItem Cert:\LocalMachine\CA | Where-Object Thumbprint -eq $env:SUBCA_THUMBPRINT
-          if (-not $sub) { 'Subordinate CA is missing from the CA store.'; exit 1 }
-          $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
-          $chain.ChainPolicy.RevocationMode = 'NoCheck'
-          if (-not $chain.Build($sub)) { 'Chain does not validate: ' + (($chain.ChainStatus | ForEach-Object { $_.Status }) -join ','); exit 1 }
-          'OK'
-          '@
-          $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($check))
-          $output = docker run --rm -e "ROOT_THUMBPRINT=$env:ROOT_THUMBPRINT" -e "SUBCA_THUMBPRINT=$env:SUBCA_THUMBPRINT" --entrypoint powershell $image -NoProfile -EncodedCommand $encoded
-          if ($LASTEXITCODE -ne 0) { throw "FortiGate CA chain check failed in ${image}: $($output | Out-String)" }
-          Write-Host "FortiGate CA chain validates in $image."
+        uses: ./.github/actions/verify-fortigate-ca-in-image
+        with:
+          image: ptl-${{ matrix.component }}:${{ github.sha }}
+          root-thumbprint: ${{ steps.fortigate-ca.outputs.root_thumbprint }}
+          subca-thumbprint: ${{ steps.fortigate-ca.outputs.thumbprint }}
 
       - name: Scan image for vulnerabilities
         uses: ./.github/actions/trivy-image-scan
@@ -755,10 +656,10 @@ jobs:
       needs.security-scans.result == 'success' &&
       needs.release-version.result == 'success' &&
       needs.changes.outputs.components != '[]'
-    runs-on: windows-2022
+    runs-on: ubuntu-latest
     environment: ecr-production
     # Includes the image build, verification and scan that used to run in container-validation.
-    timeout-minutes: 45
+    timeout-minutes: 35
     permissions:
       contents: read
       id-token: write
@@ -828,135 +729,32 @@ jobs:
       # credentials are requested, so the image that is pushed is exactly the one that was scanned.
       - name: Install FortiGate TLS-inspection CA certificates
         id: fortigate-ca
-        shell: pwsh
-        env:
-          FORTIGATE_ROOT_CA_CERT_BASE64: ${{ secrets.FORTIGATE_ROOT_CA_CERT_BASE64 }}
-          FORTIGATE_CA_CERT_BASE64: ${{ secrets.FORTIGATE_CA_CERT_BASE64 }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          $certDir = Join-Path $env:GITHUB_WORKSPACE "build/certs"
-          New-Item -ItemType Directory -Force -Path $certDir | Out-Null
-          $items = @(
-            @{ Secret = "FORTIGATE_ROOT_CA_CERT_BASE64"; File = "fortigate-root-ca.cer"; Output = "root_thumbprint" },
-            @{ Secret = "FORTIGATE_CA_CERT_BASE64"; File = "fortigate-ca.cer"; Output = "thumbprint" }
-          )
-          foreach ($item in $items) {
-            $value = [Environment]::GetEnvironmentVariable($item.Secret)
-            if ([string]::IsNullOrWhiteSpace($value)) {
-              throw "$($item.Secret) is not set or not visible to this job (fork and Dependabot PRs receive no secrets)."
-            }
-            $bytes = [System.Convert]::FromBase64String($value)
-            $text = [System.Text.Encoding]::ASCII.GetString($bytes)
-            $cert = if ($text -match '-----BEGIN CERTIFICATE-----') {
-              [System.Security.Cryptography.X509Certificates.X509Certificate2]::CreateFromPem($text)
-            } else {
-              [System.Security.Cryptography.X509Certificates.X509Certificate2]::new([byte[]]$bytes)
-            }
-            $daysLeft = [int][math]::Floor(($cert.NotAfter.ToUniversalTime() - [DateTime]::UtcNow).TotalDays)
-            Write-Host "$($item.Secret): $($cert.Subject), expires $($cert.NotAfter.ToString('yyyy-MM-dd')) ($daysLeft days)"
-            if ($daysLeft -lt 14) {
-              throw "Certificate in $($item.Secret) expires on $($cert.NotAfter.ToString('yyyy-MM-dd')) ($daysLeft days left, minimum 14). Update the secret."
-            }
-            if ($daysLeft -lt 30) {
-              Write-Host "::warning::Certificate in $($item.Secret) expires in $daysLeft days. Update the secret before then."
-            }
-            [System.IO.File]::WriteAllBytes((Join-Path $certDir $item.File), $bytes)
-            "$($item.Output)=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-          }
-
-      # The Windows Docker builder cannot use the Linux BuildKit NuGet cache mount.
-      # Modify only a temporary Dockerfile, never the committed file.
-      - name: Prepare Windows-compatible Dockerfile
-        id: prepared-dockerfile
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $sourceDockerfile = Join-Path $env:GITHUB_WORKSPACE $env:DOCKERFILE
-          if (-not (Test-Path -LiteralPath $sourceDockerfile)) {
-            throw "Dockerfile does not exist: $sourceDockerfile"
-          }
-          $buildDockerfile = Join-Path $env:RUNNER_TEMP "Dockerfile-${{ matrix.component }}"
-          $content = [System.IO.File]::ReadAllText($sourceDockerfile)
-          $mountPattern = '(?m)^([ \t]*RUN)[ \t]+--mount=type=cache,target=/root/\.nuget/packages(?:[ \t]*[\\`]\r?\n[ \t]*|[ \t]+)'
-          $updatedContent = [System.Text.RegularExpressions.Regex]::Replace($content, $mountPattern, '$1 ')
-          if ($updatedContent -match '(?m)^[ \t]*RUN[ \t]+--mount=type=cache,target=/root/\.nuget/packages') {
-            throw "The unsupported NuGet cache mount could not be removed safely."
-          }
-          if ($updatedContent -ne $content) {
-            Write-Warning "Removed the unsupported Linux NuGet cache mount from the temporary Dockerfile."
-          }
-          $utf8WithoutBom = [System.Text.UTF8Encoding]::new($false)
-          [System.IO.File]::WriteAllText($buildDockerfile, $updatedContent, $utf8WithoutBom)
-          "path=$buildDockerfile" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
-
-      - name: Start Docker service
-        shell: pwsh
-        run: |
-          Start-Service -Name Docker -ErrorAction SilentlyContinue
-          for ($attempt = 1; $attempt -le 30; $attempt++) {
-            docker info *> $null
-            if ($LASTEXITCODE -eq 0) {
-              Write-Host "Docker is running"
-              exit 0
-            }
-            Start-Sleep -Seconds 1
-          }
-          throw "Docker failed to start after 30 attempts"
-
-      - name: Pre-pull final-stage base image in the background
-        continue-on-error: true
-        uses: ./.github/actions/prepull-final-base-image
+        uses: ./.github/actions/install-fortigate-ca
         with:
-          dockerfile: ${{ steps.prepared-dockerfile.outputs.path }}
+          root-ca-cert-base64: ${{ secrets.FORTIGATE_ROOT_CA_CERT_BASE64 }}
+          ca-cert-base64: ${{ secrets.FORTIGATE_CA_CERT_BASE64 }}
 
       - name: Build container
-        shell: pwsh
-        env:
-          BUILD_DOCKERFILE: ${{ steps.prepared-dockerfile.outputs.path }}
+        shell: bash
         run: |
-          $ErrorActionPreference = "Stop"
-          if ([string]::IsNullOrWhiteSpace($env:BUILD_DOCKERFILE) -or
-              -not (Test-Path -LiteralPath $env:BUILD_DOCKERFILE)) {
-            throw "The prepared Dockerfile path is missing or invalid."
-          }
-          $preparedContent = [System.IO.File]::ReadAllText($env:BUILD_DOCKERFILE)
-          if ($preparedContent -match '--mount=type=cache,target=/root/\.nuget/packages') {
-            throw "The prepared Dockerfile still contains the unsupported NuGet cache mount."
-          }
-          # --pull forces fresh base images: the floating dotnet 10.0 tags and any image cached on
-          # the runner would otherwise keep shipping an older, vulnerable runtime.
-          $dockerArgs = @(
-            "build", "--pull", "--file", $env:BUILD_DOCKERFILE,
-            "--tag", "ptl-${{ matrix.component }}:$env:GITHUB_SHA",
-            "--label", "org.opencontainers.image.revision=$env:GITHUB_SHA",
-            "--label", "org.opencontainers.image.source=https://github.com/$env:GITHUB_REPOSITORY",
-            "."
-          )
-          docker @dockerArgs
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Same flags and reasons as container-validation: fresh base images, one linux/amd64 manifest.
+          docker build \
+            --pull \
+            --platform linux/amd64 \
+            --provenance=false \
+            --sbom=false \
+            --file "${{ env.DOCKERFILE }}" \
+            --tag "ptl-${{ matrix.component }}:${GITHUB_SHA}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            .
 
       - name: Verify FortiGate CA chain is trusted in image
-        shell: pwsh
-        env:
-          ROOT_THUMBPRINT: ${{ steps.fortigate-ca.outputs.root_thumbprint }}
-          SUBCA_THUMBPRINT: ${{ steps.fortigate-ca.outputs.thumbprint }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          $image = "ptl-${{ matrix.component }}:$env:GITHUB_SHA"
-          $check = @'
-          $root = Get-ChildItem Cert:\LocalMachine\Root | Where-Object Thumbprint -eq $env:ROOT_THUMBPRINT
-          if (-not $root) { 'Root CA is missing from the Root store.'; exit 1 }
-          $sub = Get-ChildItem Cert:\LocalMachine\CA | Where-Object Thumbprint -eq $env:SUBCA_THUMBPRINT
-          if (-not $sub) { 'Subordinate CA is missing from the CA store.'; exit 1 }
-          $chain = New-Object System.Security.Cryptography.X509Certificates.X509Chain
-          $chain.ChainPolicy.RevocationMode = 'NoCheck'
-          if (-not $chain.Build($sub)) { 'Chain does not validate: ' + (($chain.ChainStatus | ForEach-Object { $_.Status }) -join ','); exit 1 }
-          'OK'
-          '@
-          $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($check))
-          $output = docker run --rm -e "ROOT_THUMBPRINT=$env:ROOT_THUMBPRINT" -e "SUBCA_THUMBPRINT=$env:SUBCA_THUMBPRINT" --entrypoint powershell $image -NoProfile -EncodedCommand $encoded
-          if ($LASTEXITCODE -ne 0) { throw "FortiGate CA chain check failed in ${image}: $($output | Out-String)" }
-          Write-Host "FortiGate CA chain validates in $image."
+        uses: ./.github/actions/verify-fortigate-ca-in-image
+        with:
+          image: ptl-${{ matrix.component }}:${{ github.sha }}
+          root-thumbprint: ${{ steps.fortigate-ca.outputs.root_thumbprint }}
+          subca-thumbprint: ${{ steps.fortigate-ca.outputs.thumbprint }}
 
       - name: Scan image for vulnerabilities
         uses: ./.github/actions/trivy-image-scan
@@ -1031,6 +829,27 @@ jobs:
           }
           DIGEST_HEX="${IMAGE_DIGEST#sha256:}"
           DIGEST_SUFFIX="${DIGEST_HEX: -8}"
+          # A single image manifest is required for Amazon Inspector enhanced scanning; an OCI image
+          # index (for example one carrying provenance or SBOM attestations) is reported as
+          # UnsupportedImageError. Checked before the release tag is created.
+          MANIFEST_MEDIA_TYPE="$(aws ecr batch-get-image \
+            --registry-id "${EXPECTED_AWS_ACCOUNT_ID}" \
+            --repository-name "${ECR_REPOSITORY}" \
+            --image-ids imageDigest="${IMAGE_DIGEST}" \
+            --query 'images[0].imageManifestMediaType' --output text 2>/dev/null || true)"
+          echo "Pushed manifest media type: ${MANIFEST_MEDIA_TYPE:-unknown}"
+          case "${MANIFEST_MEDIA_TYPE}" in
+            *image.index* | *manifest.list*)
+              echo "::error::${CANDIDATE_URI} is an image index (${MANIFEST_MEDIA_TYPE}), not a single image manifest. Build with --provenance=false --sbom=false."
+              exit 1
+              ;;
+            "" | None)
+              echo "::warning::Could not read the manifest media type from ECR (is ecr:BatchGetImage allowed for the publishing role?)."
+              ;;
+            *)
+              echo "Single image manifest confirmed."
+              ;;
+          esac
           RELEASE_TAG="v${RELEASE_VERSION}-${DIGEST_SUFFIX}"
           RELEASE_URI="${ECR_REGISTRY}/${ECR_REPOSITORY}:${RELEASE_TAG}"
           EXISTING_DIGEST="$(aws ecr describe-images \

@@ -3,7 +3,8 @@
 This document explains how to install and use
 `PTLIMS-build-test-publish-images.yml` for the PT-LIMS monorepository.
 
-The workflow builds and publishes three independent Windows container images:
+The workflow builds and publishes three independent Linux container images (API and Internal Web on Defra's Alpine
+.NET parent image `defradigital/dotnetcore`; External Web on Ubuntu 24.04 `aspnet:10.0-noble`, because Playwright's Chromium needs glibc):
 
 | Component | Source | ECR repository variable | Git tag pattern |
 |---|---|---|---|
@@ -20,7 +21,7 @@ increase the versions of components that did not change.
 - Independent semantic versions for all three components.
 - Component-specific pull-request release labels.
 - Live PR-label retrieval so rerunning a failed job sees newly applied labels.
-- Windows container validation on `windows-2022`.
+- Linux container validation on `ubuntu-latest`.
 - SonarCloud, build and test quality gates.
 - AWS authentication through GitHub OIDC.
 - Immutable ECR tags containing the image-digest suffix.
@@ -184,7 +185,6 @@ Directory.Build.*
 Directory.Packages.props
 NuGet.config
 global.json
-.github/actions/strip-nuget-cache-mount/**
 ```
 
 ## Selecting patch, minor or major
@@ -253,7 +253,7 @@ container image or component Git tag is published.
    GitHub API and checks them against the changed components.
 3. `Format, build and test solution` validates `PTL.slnx`.
 4. `SonarCloud analysis` runs when enabled.
-5. `Validate <component> container` builds every affected Windows image.
+5. `Validate <component> container` builds every affected Linux image.
 6. PR runs stop without publishing production images or Git tags.
 
 ## Automated sequence after merge
