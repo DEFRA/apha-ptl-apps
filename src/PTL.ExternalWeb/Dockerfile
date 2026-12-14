@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- Build stage ----
-FROM mcr.microsoft.com/dotnet/sdk:10.0-windowsservercore-ltsc2022 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0-noble AS build
 WORKDIR /src
 
 # PTL.ExternalWeb references PTL.ApiClient, which references PTL.Contracts. It also references
@@ -24,41 +24,54 @@ RUN --mount=type=cache,target=/root/.nuget/packages \
     dotnet publish "src/PTL.ExternalWeb/PTL.ExternalWeb.csproj" -c Release -o /app/publish \
     --no-restore /p:UseAppHost=false
 
-# ---- .NET runtime source ----
-# Only its runtime files are used; the final stage has a different base image.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-windowsservercore-ltsc2022 AS dotnet-runtime
-
 # ---- Runtime stage ----
-# Chromium (used for the PDF reports) cannot run in a Windows Server Core image - it exits as soon as it opens a page -
-# so this stage uses the full Windows Server image and copies in the ASP.NET Core runtime, which that image does not include.
-FROM mcr.microsoft.com/windows/server:ltsc2022 AS final
+# Ubuntu 24.04 (noble) based, not Alpine: Playwright's Chromium needs glibc.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-noble AS final
 WORKDIR /app
 # Must match the ECS task definition's containerPort (and ALB target group
 # port, if fronted by one) - coordinate any change here with infra.
 EXPOSE 8081
 ENV ASPNETCORE_URLS=http://+:8081 \
-    DOTNET_RUNNING_IN_CONTAINER=true \
     DOTNET_EnableDiagnostics=0 \
-    PLAYWRIGHT_BROWSERS_PATH=C:\\ms-playwright
-
-COPY --from=dotnet-runtime ["/Program Files/dotnet", "/Program Files/dotnet"]
-RUN setx /M PATH "%PATH%;C:\Program Files\dotnet"
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 # FortiGate egress performs TLS inspection on outbound calls to CIDM/Azure AD B2C (b2clogin.com) -
-# without trusting its inspection CA, the OIDC handler's metadata/JWKS fetch fails with PartialChain.
-COPY ["build/certs/fortigate-root-ca.cer", "C:/certs/fortigate-root-ca.cer"]
-COPY ["build/certs/fortigate-ca.cer", "C:/certs/fortigate-ca.cer"]
-RUN certutil -addstore -f Root C:/certs/fortigate-root-ca.cer && certutil -addstore -f CA C:/certs/fortigate-ca.cer
+# without trusting its inspection CA, the OIDC handler's metadata/JWKS fetch fails with PartialChain. The
+# certificates are PEM files named *.crt (written by the install-fortigate-ca action); update-ca-certificates
+# ignores other names.
+COPY --chmod=0644 ["build/certs/fortigate-root-ca.crt", "build/certs/fortigate-ca.crt", "/usr/local/share/ca-certificates/"]
+RUN update-ca-certificates
+
+# Playwright's headless Chromium generates external PDF reports. The browser and its OS libraries are
+# installed at image build time so the app never attempts runtime downloads. The driver is copied on its
+# own so this layer is only rebuilt when the Playwright version changes, not on every application change.
+# fonts-liberation is metric-compatible with Arial, which the report CSS asks for; without it the PDF
+# layout would differ from the Windows output. libatomic1 is needed by the driver's bundled Node.js,
+# which has to run before `--with-deps` can install anything.
+COPY --from=build ["/app/publish/.playwright", "/tmp/playwright-driver/"]
+# apt-get upgrade picks up OS security fixes that the base image has not been rebuilt with yet (the Trivy scan fails the build on fixable High findings).
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends fontconfig fonts-liberation libatomic1 \
+    && /tmp/playwright-driver/node/linux-x64/node /tmp/playwright-driver/package/cli.js install --with-deps chromium \
+    && chmod -R a+rX "${PLAYWRIGHT_BROWSERS_PATH}" \
+    && fc-match Arial | grep -q "Liberation Sans" \
+    && rm -rf /tmp/playwright-driver /var/lib/apt/lists/*
 
 COPY --from=build /app/publish .
 
-# Playwright's headless Chromium generates external PDF reports. Install browser binaries at
-# image build time so the app never attempts runtime downloads. The same instruction then fails the build if
-# the browser cannot print a page; DEBUG logs the browser's exit code and errors to the build output.
-RUN powershell -NoProfile -ExecutionPolicy Bypass -File .\playwright.ps1 install chromium && \
-    set DEBUG=pw:browser&& \
-    powershell -NoProfile -ExecutionPolicy Bypass -File .\playwright.ps1 pdf about:blank smoke.pdf && \
-    del smoke.pdf
+# Playwright's Node.js driver (in .playwright) is run by the app user, so it must be readable and executable by it.
+RUN chmod -R a+rX /app/.playwright \
+    && ls -ld /app /app/.playwright /app/.playwright/node/linux-x64 /app/.playwright/node/linux-x64/node
 
 USER $APP_UID
+
+# Fails the build if the browser cannot print a page as the non-root user; DEBUG logs the browser's launch details to the build output.
+RUN DEBUG=pw:browser \
+    /app/.playwright/node/linux-x64/node \
+    /app/.playwright/package/cli.js \
+    pdf about:blank /tmp/smoke.pdf \
+    && test -s /tmp/smoke.pdf \
+    && rm /tmp/smoke.pdf
+
 ENTRYPOINT ["dotnet", "PTL.ExternalWeb.dll"]
