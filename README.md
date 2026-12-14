@@ -315,16 +315,19 @@ the `sonarcloud` job in `build-test-publish-images.yml` for what it expects), th
 `Microsoft.Playwright` (`Infrastructure/Pdf/IHtmlToPdfRenderer.cs`). The browser is installed when the image is
 built, so the running container never downloads anything. In `src/PTL.ExternalWeb/Dockerfile`:
 
-- `PLAYWRIGHT_BROWSERS_PATH=C:\ms-playwright` sets where the browsers live.
-- `RUN powershell ... .\playwright.ps1 install chromium` downloads Chromium into the image.
-- That `RUN` step fails the image build if the script is missing or the download fails, so a broken install
+- `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright` sets where the browsers live.
+- A `RUN` step runs the Playwright driver bundled with the package (`node .../cli.js install --with-deps chromium`)
+  as root during the build. It downloads Chromium and installs its OS libraries and fonts (including
+  `fonts-liberation`, which is metric-compatible with Arial) into the image.
+- That `RUN` step fails the image build if the download or the package install fails, so a broken install
   cannot silently ship.
-- `playwright.ps1` comes from the `Microsoft.Playwright` 1.64.1 package (published alongside the app), so the
+- The driver comes from the `Microsoft.Playwright` package (published alongside the app), so the
   installed browser version always matches the library.
-- The final stage is the full `mcr.microsoft.com/windows/server:ltsc2022` image, not Windows Server Core: Chromium
-  exits as soon as it opens a page on Server Core. The ASP.NET Core runtime is copied in from the
-  `aspnet:10.0-windowsservercore-ltsc2022` image because the full Windows Server image does not include it.
-- A build step runs `playwright.ps1 pdf about:blank`, so an image whose Chromium cannot print fails to build.
+- The final stage is `mcr.microsoft.com/dotnet/aspnet:10.0-noble` (Ubuntu 24.04), not Alpine, because Chromium needs glibc.
+  `libatomic1` is installed first because the driver's bundled Node.js needs it, and `apt-get upgrade` runs so OS
+  security fixes the base image lacks do not fail the Trivy scan.
+- A build step, run as the non-root `$APP_UID` user, prints `about:blank` to PDF, so an image whose Chromium
+  cannot print fails to build. Playwright starts Chromium with its sandbox disabled by default.
 
 Running outside Docker: build the project, then run `pwsh src/PTL.ExternalWeb/bin/<Configuration>/net10.0/playwright.ps1 install chromium`
 once. To use an already-installed browser instead, set `PdfGeneration:BrowserChannel` (for example `msedge`).
