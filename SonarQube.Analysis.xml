@@ -28,6 +28,11 @@
        convention, not by this property. -->
   <Property Name="sonar.coverage.exclusions">**/Program.cs,**/Properties/AssemblyInfo.cs,**/CidmAuthenticationExtensions.cs,**/wwwroot/js/**</Property>
 
+  <!-- Database migration scripts legitimately repeat stored-procedure definitions that an earlier script
+       created (a later script re-creates the procedure with one change), and an applied script must not
+       be edited to remove that. Excluded from duplication detection only; other analysis still applies. -->
+  <Property Name="sonar.cpd.exclusions">src/PTL.Database/Scripts/*.sql</Property>
+
   <!-- Report locations produced by `dotnet test` in the CI pipeline -->
   <Property Name="sonar.cs.vstest.reportsPaths">**/*.trx</Property>
   <Property Name="sonar.cs.cobertura.reportsPaths">**/coverage.cobertura.xml</Property>
