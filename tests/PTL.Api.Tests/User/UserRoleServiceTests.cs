@@ -303,6 +303,34 @@ public class UserRoleServiceTests
         Assert.Empty(userRoles.BatchAuditEntries);
     }
 
+    // The Manage User Roles page posts only the rows that changed - a user left out of the batch must keep every role.
+    [Fact]
+    public async Task SetUserRolesBatchAsync_UsersOmittedFromTheBatch_AreLeftUntouched()
+    {
+        var postedUserId = Guid.NewGuid();
+        var omittedUserId = Guid.NewGuid();
+        var omittedAssignmentId = Guid.NewGuid();
+        var users = new FakeUserRepository
+        {
+            Users =
+            [
+                new PTL.Core.User.User { UserId = postedUserId, Username = "m100001" },
+                new PTL.Core.User.User { UserId = omittedUserId, Username = "m100002" }
+            ]
+        };
+        var userRoles = new FakeUserRoleRepository
+        {
+            AssignmentsByUserId = new() { [omittedUserId] = [new UserRoleAssignment { UserRoleId = omittedAssignmentId, UserId = omittedUserId, RoleId = AdminRoleId }] }
+        };
+        var service = CreateService(users: users, userRoles: userRoles);
+
+        var results = await service.SetUserRolesBatchAsync([(postedUserId, [SchemeAdminRoleId])], actingUserId: null);
+
+        Assert.Equal(postedUserId, Assert.Single(results).UserId);
+        Assert.DoesNotContain(userRoles.Added, a => a.UserId == omittedUserId);
+        Assert.DoesNotContain(omittedAssignmentId, userRoles.Removed);
+    }
+
     [Fact]
     public async Task SetUserRolesBatchAsync_TooManyRows_ThrowsArgumentOutOfRangeException()
     {

@@ -1104,6 +1104,21 @@ public class SystemAdministrationControllerTests
     }
 
     [Fact]
+    public async Task ManageUserRoles_Post_WithNoChangedRows_SkipsTheApiAndStillShowsSuccess()
+    {
+        var userApiClient = new FakeUserApiClient();
+        var controller = CreateController(userApiClient: userApiClient);
+
+        var result = await controller.ManageUserRoles(new ManageUserRolesViewModel(), CancellationToken.None);
+
+        Assert.Equal("Index", Assert.IsType<RedirectToActionResult>(result).ActionName);
+        Assert.Empty(userApiClient.SetRolesCalls);
+        var notification = controller.TempData.GetNotification();
+        Assert.Equal(NotificationType.Success, notification!.Type);
+        Assert.Equal("Role assignments updated successfully.", notification.Message);
+    }
+
+    [Fact]
     public async Task ManageUserRoles_Post_PassesSignedInUserIdFromClaims()
     {
         var userId = Guid.NewGuid();

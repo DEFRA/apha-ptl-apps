@@ -10,7 +10,7 @@
     <p class="govuk-hint" id="own-admin-hint">You cannot change your own Admin access, so that box is unavailable.</p>
 }
 
-<form method="post" asp-action="ManageUserRoles">
+<form method="post" asp-action="ManageUserRoles" id="manage-user-roles-form">
     @* One column per role, so the grid is wider than the content column: scroll it inside the page (as
        Preparation and Packaging do) rather than letting it push the whole page wider than the screen. The
        Username and Name columns stay in view while scrolling so each row is still identifiable. *@
@@ -36,11 +36,12 @@
             @for (var i = 0; i < Model.Rows.Count; i++)
             {
                 var row = Model.Rows[i];
-                <tr class="govuk-table__row">
+                <tr class="govuk-table__row" data-user-row>
                     <th scope="row" class="govuk-table__header">
                         @row.Username
+                        @* Explicit index: rows left out of the post make the indices sparse, and MVC stops binding at the first gap without it. *@
+                        <input type="hidden" name="Rows.index" value="@i" />
                         <input type="hidden" name="Rows[@i].UserId" value="@row.UserId" />
-                        <input type="hidden" name="Rows[@i].Username" value="@row.Username" />
                         <input type="hidden" name="Rows[@i].FriendlyName" value="@row.FriendlyName" />
                     </th>
                     <td class="govuk-table__cell">@row.FriendlyName</td>
@@ -81,3 +82,41 @@
         <a class="govuk-button govuk-button--secondary" data-module="govuk-button" asp-action="Index">Cancel</a>
     </div>
 </form>
+
+@section Scripts {
+    <script>
+        (function () {
+            var form = document.getElementById('manage-user-roles-form');
+            if (!form) {
+                return;
+            }
+
+            // Only rows whose role set differs from the page as served are posted (a disabled input is not
+            // submitted), which keeps the post under the form value limit however many users there are. Worked
+            // out at submit time, so ticking a box and un-ticking it again counts as unchanged. Without
+            // script every row is posted, as before.
+            form.addEventListener('submit', function () {
+                form.querySelectorAll('tr[data-user-row]').forEach(function (row) {
+                    var boxes = Array.prototype.slice.call(row.querySelectorAll('input[type="checkbox"]'));
+                    var changed = boxes.some(function (box) { return box.checked !== box.defaultChecked; });
+                    if (changed) {
+                        return;
+                    }
+
+                    row.querySelectorAll('input:not(:disabled)').forEach(function (input) {
+                        input.disabled = true;
+                        input.setAttribute('data-ptl-skipped', '');
+                    });
+                });
+            });
+
+            // Back/forward navigation can restore the page with the skipped inputs still disabled.
+            window.addEventListener('pageshow', function () {
+                form.querySelectorAll('[data-ptl-skipped]').forEach(function (input) {
+                    input.disabled = false;
+                    input.removeAttribute('data-ptl-skipped');
+                });
+            });
+        })();
+    </script>
+}

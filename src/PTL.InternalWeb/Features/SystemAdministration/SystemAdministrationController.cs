@@ -451,36 +451,19 @@ public partial class SystemAdministrationController : Controller
     public async Task<IActionResult> ManageUserRoles(CancellationToken cancellationToken) =>
         View(await BuildManageUserRolesViewModelAsync(cancellationToken));
 
-    // Whole-grid submit: every user's role set shown on screen is (re)saved, not just the ones
-    // actually changed - idempotent for unchanged rows, mirrors the AdministrationCharge screen's
-    // save-the-whole-grid convention. Unlike legacy's UserRoles.aspx (every checkbox click is its
-    // own immediate save), this only persists on an explicit Save - matches the story's "When I
+    // The page posts only the rows whose role set changed (see the view's script); a row that is posted is
+    // set to exactly its posted roles (none ticked = all removed), and PTL.Api re-diffs every row against the
+    // database, so a row that is not posted is left untouched. Unlike legacy's UserRoles.aspx (every checkbox
+    // click is its own immediate save), this only persists on an explicit Save - matches the story's "When I
     // click Save... Then... persisted" acceptance criteria. Redirects back to the System
     // Administration landing page (matches legacy ButtonSubmit_Click's Response.Redirect).
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ManageUserRoles(ManageUserRolesViewModel model, CancellationToken cancellationToken)
     {
-        var actingUserId = GetCurrentUserId();
-        var blockedMessages = new List<string>();
-
-        // Saved as a single batch request (one HTTP round trip, one DB transaction on PTL.Api)
-        // instead of one PUT per row - the previous per-row loop caused intermittent gateway
-        // timeouts on larger grids.
-        var batchRequest = new SetUserRolesBatchRequest(
-            model.Rows.Select(row => new SetUserRolesBatchItem(row.UserId, row.SelectedRoleIds)).ToList(),
-            actingUserId);
-        var batchResponse = await userApiClient.SetUserRolesBatchAsync(batchRequest, cancellationToken);
-
-        var friendlyNameByUserId = model.Rows.ToDictionary(r => r.UserId, r => r.FriendlyName);
-        foreach (var result in batchResponse.Results)
-        {
-            if (!result.Success && result.Message is not null)
-            {
-                var friendlyName = friendlyNameByUserId.GetValueOrDefault(result.UserId, result.UserId.ToString());
-                blockedMessages.Add($"{friendlyName}: {result.Message}");
-            }
-        }
+        var blockedMessages = model.Rows.Count == 0
+            ? []
+            : await SaveUserRolesAsync(model.Rows, cancellationToken);
 
         if (blockedMessages.Count > 0)
         {
@@ -492,6 +475,30 @@ public partial class SystemAdministrationController : Controller
         }
 
         return RedirectToAction(nameof(Index));
+    }
+
+    private async Task<List<string>> SaveUserRolesAsync(List<UserRoleRowViewModel> rows, CancellationToken cancellationToken)
+    {
+        // Saved as a single batch request (one HTTP round trip, one DB transaction on PTL.Api)
+        // instead of one PUT per row - the previous per-row loop caused intermittent gateway
+        // timeouts on larger grids.
+        var batchRequest = new SetUserRolesBatchRequest(
+            rows.Select(row => new SetUserRolesBatchItem(row.UserId, row.SelectedRoleIds)).ToList(),
+            GetCurrentUserId());
+        var batchResponse = await userApiClient.SetUserRolesBatchAsync(batchRequest, cancellationToken);
+
+        var blockedMessages = new List<string>();
+        var friendlyNameByUserId = rows.ToDictionary(r => r.UserId, r => r.FriendlyName);
+        foreach (var result in batchResponse.Results)
+        {
+            if (!result.Success && result.Message is not null)
+            {
+                var friendlyName = friendlyNameByUserId.GetValueOrDefault(result.UserId, result.UserId.ToString());
+                blockedMessages.Add($"{friendlyName}: {result.Message}");
+            }
+        }
+
+        return blockedMessages;
     }
 
     private async Task<ManageUserRolesViewModel> BuildManageUserRolesViewModelAsync(CancellationToken cancellationToken)
