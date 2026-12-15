@@ -143,6 +143,39 @@ public class ManageUserRolesRenderTests(WebApplicationFactory<Program> factory) 
         Assert.Contains("data-ptl-skipped", html, StringComparison.Ordinal);
     }
 
+    // The wide role grid takes the full width: no left navigation, header and breadcrumbs unchanged.
+    [Fact]
+    public async Task Page_HidesTheLeftNavigationAndUsesTheFullWidthColumn()
+    {
+        var html = await GetAsync();
+
+        Assert.DoesNotContain("app-side-navigation", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("govuk-grid-column-one-quarter", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("govuk-grid-column-three-quarters", html, StringComparison.Ordinal);
+        Assert.Contains("govuk-grid-column-full", html, StringComparison.Ordinal);
+        Assert.Contains("govuk-breadcrumbs", html, StringComparison.Ordinal);
+        Assert.Contains("govuk-header", html, StringComparison.Ordinal);
+    }
+
+    // The opt-out is per page: another System Administration page keeps its side navigation.
+    [Fact]
+    public async Task OtherSystemAdministrationPages_KeepTheLeftNavigation()
+    {
+        var client = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IUserApiClient>();
+            services.AddSingleton<IUserApiClient>(new FakeUserApiClient());
+            services.RemoveAll<IRoleApiClient>();
+            services.AddSingleton<IRoleApiClient>(new FakeRoleApiClient());
+        })).CreateClient();
+
+        var html = await client.GetStringAsync("/SystemAdministration/Index");
+
+        Assert.Contains("app-side-navigation", html, StringComparison.Ordinal);
+        Assert.Contains("govuk-grid-column-one-quarter", html, StringComparison.Ordinal);
+        Assert.Contains("govuk-grid-column-three-quarters", html, StringComparison.Ordinal);
+    }
+
     private async Task<(HttpResponseMessage Response, FakeUserApiClient Api)> PostAsync(params KeyValuePair<string, string>[] fields)
     {
         var api = new FakeUserApiClient { UserRoleGrid = [new UserRoleRowResponse(Guid.NewGuid(), "dt2\\jsmith", "Jane Smith", [])] };
