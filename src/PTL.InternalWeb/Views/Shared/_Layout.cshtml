@@ -12,8 +12,10 @@
         || (isHomeController && string.Equals(currentAction, "Error", StringComparison.OrdinalIgnoreCase))
         || string.Equals(currentController, "Error", StringComparison.OrdinalIgnoreCase);
 
-    // Footer pages keep the breadcrumbs but not the left-hand navigation.
+    // Footer pages keep the breadcrumbs but not the left-hand navigation; so does any page that sets
+    // ViewData["HideSideNavigation"] (a wide grid that needs the full width).
     var hidesSideNavigation = hidesNavigationChrome
+        || ViewData["HideSideNavigation"] is true
         || (isHomeController
             && (string.Equals(currentAction, "Cookies", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(currentAction, "Accessibility", StringComparison.OrdinalIgnoreCase)

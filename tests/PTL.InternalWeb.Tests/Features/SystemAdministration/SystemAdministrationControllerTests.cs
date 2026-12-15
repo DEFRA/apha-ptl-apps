@@ -1069,14 +1069,29 @@ public class SystemAdministrationControllerTests
     {
         var roleApiClient = new FakeRoleApiClient
         {
-            Roles = [new RoleResponse(Guid.NewGuid(), "Override Schemes"), new RoleResponse(Guid.NewGuid(), "Support"), new RoleResponse(Guid.NewGuid(), "Admin")]
+            Roles = [new RoleResponse(Guid.NewGuid(), "Override Schemes"), new RoleResponse(Guid.NewGuid(), "Scheduling"), new RoleResponse(Guid.NewGuid(), "Admin")]
         };
         var controller = CreateController(userApiClient: new FakeUserApiClient(), roleApiClient: roleApiClient);
 
         var result = await controller.ManageUserRoles(CancellationToken.None);
 
         var model = Assert.IsType<ManageUserRolesViewModel>(Assert.IsType<ViewResult>(result).Model);
-        Assert.Equal(["Admin", "Support", "Override Schemes"], model.Roles.Select(r => r.Name));
+        Assert.Equal(["Admin", "Scheduling", "Override Schemes"], model.Roles.Select(r => r.Name));
+    }
+
+    [Fact]
+    public async Task ManageUserRoles_Get_DoesNotOfferTheLegacySupportRole()
+    {
+        var roleApiClient = new FakeRoleApiClient
+        {
+            Roles = [new RoleResponse(Guid.NewGuid(), "support"), new RoleResponse(Guid.NewGuid(), "Admin")]
+        };
+        var controller = CreateController(userApiClient: new FakeUserApiClient(), roleApiClient: roleApiClient);
+
+        var result = await controller.ManageUserRoles(CancellationToken.None);
+
+        var model = Assert.IsType<ManageUserRolesViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Equal(["Admin"], model.Roles.Select(r => r.Name));
     }
 
     [Fact]
@@ -1101,6 +1116,21 @@ public class SystemAdministrationControllerTests
         var call = Assert.Single(userApiClient.SetRolesCalls);
         Assert.Equal(userId, call.UserId);
         Assert.Contains(roleId, call.Request.RoleIds);
+    }
+
+    [Fact]
+    public async Task ManageUserRoles_Post_WithNoChangedRows_SkipsTheApiAndStillShowsSuccess()
+    {
+        var userApiClient = new FakeUserApiClient();
+        var controller = CreateController(userApiClient: userApiClient);
+
+        var result = await controller.ManageUserRoles(new ManageUserRolesViewModel(), CancellationToken.None);
+
+        Assert.Equal("Index", Assert.IsType<RedirectToActionResult>(result).ActionName);
+        Assert.Empty(userApiClient.SetRolesCalls);
+        var notification = controller.TempData.GetNotification();
+        Assert.Equal(NotificationType.Success, notification!.Type);
+        Assert.Equal("Role assignments updated successfully.", notification.Message);
     }
 
     [Fact]
