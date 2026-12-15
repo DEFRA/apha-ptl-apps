@@ -12,17 +12,17 @@ namespace PTL.InternalWeb.Tests.Integration;
 public class ManageUserRolesRenderTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
     private static readonly RoleResponse Admin = new(Guid.NewGuid(), "Admin");
-    private static readonly RoleResponse Support = new(Guid.NewGuid(), "Support");
+    private static readonly RoleResponse Scheduling = new(Guid.NewGuid(), "Scheduling");
 
     private async Task<string> GetAsync()
     {
-        var rows = new[] { new UserRoleRowResponse(Guid.NewGuid(), "dt2\\jsmith", "Jane Smith", [Support.RoleId]) };
+        var rows = new[] { new UserRoleRowResponse(Guid.NewGuid(), "dt2\\jsmith", "Jane Smith", [Scheduling.RoleId]) };
         var client = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
             services.RemoveAll<IUserApiClient>();
             services.AddSingleton<IUserApiClient>(new FakeUserApiClient { UserRoleGrid = rows });
             services.RemoveAll<IRoleApiClient>();
-            services.AddSingleton<IRoleApiClient>(new FakeRoleApiClient { Roles = [Support, Admin] });
+            services.AddSingleton<IRoleApiClient>(new FakeRoleApiClient { Roles = [Scheduling, Admin] });
         })).CreateClient();
 
         return await client.GetStringAsync("/SystemAdministration/ManageUserRoles");
@@ -43,8 +43,8 @@ public class ManageUserRolesRenderTests(WebApplicationFactory<Program> factory) 
     {
         var rows = new[]
         {
-            new UserRoleRowResponse(signedInUserId, "dt2\\me", "Me Myself", [Admin.RoleId, Support.RoleId]),
-            new UserRoleRowResponse(Guid.NewGuid(), "dt2\\other", "Other Person", [Admin.RoleId, Support.RoleId]),
+            new UserRoleRowResponse(signedInUserId, "dt2\\me", "Me Myself", [Admin.RoleId, Scheduling.RoleId]),
+            new UserRoleRowResponse(Guid.NewGuid(), "dt2\\other", "Other Person", [Admin.RoleId, Scheduling.RoleId]),
         };
         var client = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
@@ -52,7 +52,7 @@ public class ManageUserRolesRenderTests(WebApplicationFactory<Program> factory) 
             services.RemoveAll<IUserApiClient>();
             services.AddSingleton<IUserApiClient>(new FakeUserApiClient { UserRoleGrid = rows });
             services.RemoveAll<IRoleApiClient>();
-            services.AddSingleton<IRoleApiClient>(new FakeRoleApiClient { Roles = [Support, Admin] });
+            services.AddSingleton<IRoleApiClient>(new FakeRoleApiClient { Roles = [Scheduling, Admin] });
         })).CreateClient();
 
         return await client.GetStringAsync("/SystemAdministration/ManageUserRoles");
@@ -80,9 +80,9 @@ public class ManageUserRolesRenderTests(WebApplicationFactory<Program> factory) 
     {
         var html = await GetSignedInAsAsync(Guid.NewGuid());
 
-        Assert.DoesNotContain("disabled", Box(html, 0, Support), StringComparison.Ordinal);
+        Assert.DoesNotContain("disabled", Box(html, 0, Scheduling), StringComparison.Ordinal);
         Assert.DoesNotContain("disabled", Box(html, 1, Admin), StringComparison.Ordinal);
-        Assert.DoesNotContain("disabled", Box(html, 1, Support), StringComparison.Ordinal);
+        Assert.DoesNotContain("disabled", Box(html, 1, Scheduling), StringComparison.Ordinal);
         Assert.Single(Regex.Matches(html, "<input type=\"hidden\" name=\"Rows\\[\\d\\]\\.SelectedRoleIds\""));
     }
 
@@ -101,10 +101,32 @@ public class ManageUserRolesRenderTests(WebApplicationFactory<Program> factory) 
         var html = await GetAsync();
 
         var headers = Regex.Matches(html, "<th scope=\"col\" class=\"govuk-table__header\">([^<]*)</th>").Select(m => m.Groups[1].Value);
-        Assert.Equal(["Username", "Name", "Admin", "Support"], headers);
+        Assert.Equal(["Username", "Name", "Admin", "Scheduling"], headers);
         Assert.Matches("<th scope=\"row\" class=\"govuk-table__header\">\\s*dt2\\\\jsmith", html);
         Assert.Contains("<td class=\"govuk-table__cell\">Jane Smith</td>", html, StringComparison.Ordinal);
-        Assert.Contains("Support for Jane Smith", html, StringComparison.Ordinal);
+        Assert.Contains("Scheduling for Jane Smith", html, StringComparison.Ordinal);
+    }
+
+    // Support gates no screen any more, so it is not offered - but a user who already holds it must keep it when their row is saved.
+    [Fact]
+    public async Task SupportRole_IsNotOfferedButAnExistingAssignmentIsPostedWithTheRow()
+    {
+        var support = new RoleResponse(Guid.NewGuid(), "Support");
+        var rows = new[] { new UserRoleRowResponse(Guid.NewGuid(), "dt2\\jsmith", "Jane Smith", [Scheduling.RoleId, support.RoleId]) };
+        var client = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IUserApiClient>();
+            services.AddSingleton<IUserApiClient>(new FakeUserApiClient { UserRoleGrid = rows });
+            services.RemoveAll<IRoleApiClient>();
+            services.AddSingleton<IRoleApiClient>(new FakeRoleApiClient { Roles = [support, Scheduling, Admin] });
+        })).CreateClient();
+
+        var html = await client.GetStringAsync("/SystemAdministration/ManageUserRoles");
+
+        Assert.DoesNotContain(">Support<", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Support for", html, StringComparison.Ordinal);
+        Assert.DoesNotContain($"id=\"Rows_0__{support.RoleId}\"", html, StringComparison.Ordinal);
+        Assert.Contains($"<input type=\"hidden\" name=\"Rows[0].SelectedRoleIds\" value=\"{support.RoleId}\" />", html, StringComparison.Ordinal);
     }
 
     // Only changed rows are posted, so their indices are sparse: Rows.index is what lets MVC bind past the gaps.
@@ -129,7 +151,7 @@ public class ManageUserRolesRenderTests(WebApplicationFactory<Program> factory) 
             services.RemoveAll<IUserApiClient>();
             services.AddSingleton<IUserApiClient>(api);
             services.RemoveAll<IRoleApiClient>();
-            services.AddSingleton<IRoleApiClient>(new FakeRoleApiClient { Roles = [Support, Admin] });
+            services.AddSingleton<IRoleApiClient>(new FakeRoleApiClient { Roles = [Scheduling, Admin] });
         })).CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
         var form = await client.GetAsync("/SystemAdministration/ManageUserRoles");
@@ -151,13 +173,13 @@ public class ManageUserRolesRenderTests(WebApplicationFactory<Program> factory) 
 
         var (response, api) = await PostAsync(
             new("Rows.index", "2"), new("Rows[2].UserId", first.ToString()), new("Rows[2].FriendlyName", "Jane Smith"),
-            new("Rows[2].SelectedRoleIds", Admin.RoleId.ToString()), new("Rows[2].SelectedRoleIds", Support.RoleId.ToString()),
+            new("Rows[2].SelectedRoleIds", Admin.RoleId.ToString()), new("Rows[2].SelectedRoleIds", Scheduling.RoleId.ToString()),
             new("Rows.index", "7"), new("Rows[7].UserId", second.ToString()), new("Rows[7].FriendlyName", "Bob Jones"));
 
         Assert.Equal(System.Net.HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal(2, api.SetRolesCalls.Count);
         Assert.Equal(first, api.SetRolesCalls[0].UserId);
-        Assert.Equal([Admin.RoleId, Support.RoleId], api.SetRolesCalls[0].Request.RoleIds);
+        Assert.Equal([Admin.RoleId, Scheduling.RoleId], api.SetRolesCalls[0].Request.RoleIds);
         Assert.Equal(second, api.SetRolesCalls[1].UserId);
         Assert.Empty(api.SetRolesCalls[1].Request.RoleIds);
     }

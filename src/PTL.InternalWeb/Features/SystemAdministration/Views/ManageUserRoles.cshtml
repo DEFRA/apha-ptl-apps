@@ -43,6 +43,11 @@
                         <input type="hidden" name="Rows.index" value="@i" />
                         <input type="hidden" name="Rows[@i].UserId" value="@row.UserId" />
                         <input type="hidden" name="Rows[@i].FriendlyName" value="@row.FriendlyName" />
+                        @* A role that is not offered as a column (Support) is still held by the user: send it, or saving the row would remove it. *@
+                        @foreach (var unlistedRoleId in row.SelectedRoleIds.Where(id => Model.Roles.All(r => r.RoleId != id)))
+                        {
+                            <input type="hidden" name="Rows[@i].SelectedRoleIds" value="@unlistedRoleId" />
+                        }
                     </th>
                     <td class="govuk-table__cell">@row.FriendlyName</td>
                     @foreach (var role in Model.Roles)

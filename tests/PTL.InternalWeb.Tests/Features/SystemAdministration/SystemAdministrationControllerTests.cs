@@ -1069,14 +1069,29 @@ public class SystemAdministrationControllerTests
     {
         var roleApiClient = new FakeRoleApiClient
         {
-            Roles = [new RoleResponse(Guid.NewGuid(), "Override Schemes"), new RoleResponse(Guid.NewGuid(), "Support"), new RoleResponse(Guid.NewGuid(), "Admin")]
+            Roles = [new RoleResponse(Guid.NewGuid(), "Override Schemes"), new RoleResponse(Guid.NewGuid(), "Scheduling"), new RoleResponse(Guid.NewGuid(), "Admin")]
         };
         var controller = CreateController(userApiClient: new FakeUserApiClient(), roleApiClient: roleApiClient);
 
         var result = await controller.ManageUserRoles(CancellationToken.None);
 
         var model = Assert.IsType<ManageUserRolesViewModel>(Assert.IsType<ViewResult>(result).Model);
-        Assert.Equal(["Admin", "Support", "Override Schemes"], model.Roles.Select(r => r.Name));
+        Assert.Equal(["Admin", "Scheduling", "Override Schemes"], model.Roles.Select(r => r.Name));
+    }
+
+    [Fact]
+    public async Task ManageUserRoles_Get_DoesNotOfferTheLegacySupportRole()
+    {
+        var roleApiClient = new FakeRoleApiClient
+        {
+            Roles = [new RoleResponse(Guid.NewGuid(), "support"), new RoleResponse(Guid.NewGuid(), "Admin")]
+        };
+        var controller = CreateController(userApiClient: new FakeUserApiClient(), roleApiClient: roleApiClient);
+
+        var result = await controller.ManageUserRoles(CancellationToken.None);
+
+        var model = Assert.IsType<ManageUserRolesViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Equal(["Admin"], model.Roles.Select(r => r.Name));
     }
 
     [Fact]

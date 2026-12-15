@@ -511,7 +511,11 @@ public partial class SystemAdministrationController : Controller
             CurrentUserId = GetCurrentUserId(),
             // spgaRole returns the roles by fldOrder DESC. Legacy UserRoles.aspx inserted each one at column 2 as it
             // looped, so its columns ran the other way (fldOrder ascending): do the same here.
-            Roles = roles.Reverse().Select(r => new RoleColumnViewModel { RoleId = r.RoleId, Name = r.Name }).ToList(),
+            Roles = roles
+                .Reverse()
+                // Support gated the removed Logs page and now does nothing; it stays in tblRoles but is not offered.
+                .Where(r => !string.Equals(r.Name, PtlRoles.Support, StringComparison.OrdinalIgnoreCase))
+                .Select(r => new RoleColumnViewModel { RoleId = r.RoleId, Name = r.Name }).ToList(),
             Rows = rows.Select(r => new UserRoleRowViewModel
             {
                 UserId = r.UserId,
