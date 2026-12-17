@@ -70,6 +70,9 @@ public static class PtlWebApplicationExtensions
         // X-Frame-Options: DENY is set on every response below; antiforgery would add a second, SAMEORIGIN value to form pages.
         builder.Services.AddAntiforgery(options => options.SuppressXFrameOptionsHeader = true);
 
+        // The antiforgery and TempData cookies are HttpOnly and Secure whenever the request is HTTPS.
+        builder.Services.AddFrameworkCookieFlags();
+
         // Typed client for calling PTL.Api, shared with other web front-ends via the PTL.ApiClient library.
         builder.Services.AddPtlApiClient(builder.Configuration);
 
