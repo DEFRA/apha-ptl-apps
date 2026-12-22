@@ -261,8 +261,11 @@ public class SchemeController(ISchemeApiClient schemeApiClient, ILookupApiClient
 
     private async Task<IActionResult> CreateForYearAsync(bool currentYear, CancellationToken cancellationToken)
     {
-        var settings = await lookupApiClient.GetSystemSettingsAsync(cancellationToken);
-        var years = await lookupApiClient.GetCurrentYearsAsync(cancellationToken);
+        var settingsTask = lookupApiClient.GetSystemSettingsAsync(cancellationToken);
+        var yearsTask = lookupApiClient.GetCurrentYearsAsync(cancellationToken);
+        await Task.WhenAll(settingsTask, yearsTask);
+        var settings = await settingsTask;
+        var years = await yearsTask;
 
         // GetCurrentYearsAsync returns the current year followed by the next one, so it stands in
         // for the system settings year ids when those are not configured.
@@ -540,21 +543,27 @@ public class SchemeController(ISchemeApiClient schemeApiClient, ILookupApiClient
     // currency pricing grid before re-rendering, or the dropdowns come back empty.
     private async Task PopulateFormAsync(SchemeFormViewModel model, CancellationToken cancellationToken)
     {
-        await PopulateYearLabelAsync(model, cancellationToken);
-        await PopulatePostageOptionsAsync(model, cancellationToken);
+        // Each step fills its own properties of the model, so the lookups can run side by side.
+        await Task.WhenAll(
+            PopulateYearLabelAsync(model, cancellationToken),
+            PopulatePostageOptionsAsync(model, cancellationToken),
+            PopulateScheduleOptionsAsync(model, cancellationToken),
+            PopulateStartDateAsync(model, cancellationToken),
+            PopulatePricesAsync(model, cancellationToken),
+            PopulateStaffingOptionsAsync(model, cancellationToken),
+            PopulateTestItemTypeOptionsAsync(model, cancellationToken));
+    }
 
-        var schedules = await lookupApiClient.GetSchedulesAsync(cancellationToken);
-        var scheduleCodes = await lookupApiClient.GetScheduleCodesAsync(cancellationToken);
-        var days = await lookupApiClient.GetDaysAsync(cancellationToken);
+    private async Task PopulateScheduleOptionsAsync(SchemeFormViewModel model, CancellationToken cancellationToken)
+    {
+        var schedulesTask = lookupApiClient.GetSchedulesAsync(cancellationToken);
+        var scheduleCodesTask = lookupApiClient.GetScheduleCodesAsync(cancellationToken);
+        var daysTask = lookupApiClient.GetDaysAsync(cancellationToken);
+        await Task.WhenAll(schedulesTask, scheduleCodesTask, daysTask);
 
-        model.ScheduleOptions = schedules.Select(s => new SelectListItem(s.Schedule, s.ScheduleId.ToString())).ToList();
-        model.ScheduleCodeOptions = scheduleCodes.Select(s => new SelectListItem(s.ScheduleCode, s.ScheduleCodeId.ToString())).ToList();
-        model.DayOfWeekOptions = days.Select(d => new SelectListItem(d.Day, d.DayId.ToString())).ToList();
-
-        await PopulateStartDateAsync(model, cancellationToken);
-        await PopulatePricesAsync(model, cancellationToken);
-        await PopulateStaffingOptionsAsync(model, cancellationToken);
-        await PopulateTestItemTypeOptionsAsync(model, cancellationToken);
+        model.ScheduleOptions = (await schedulesTask).Select(s => new SelectListItem(s.Schedule, s.ScheduleId.ToString())).ToList();
+        model.ScheduleCodeOptions = (await scheduleCodesTask).Select(s => new SelectListItem(s.ScheduleCode, s.ScheduleCodeId.ToString())).ToList();
+        model.DayOfWeekOptions = (await daysTask).Select(d => new SelectListItem(d.Day, d.DayId.ToString())).ToList();
     }
 
     // Start Date is read-only and derived, never entered - legacy recalculates it whenever the year
@@ -591,9 +600,13 @@ public class SchemeController(ISchemeApiClient schemeApiClient, ILookupApiClient
     // unset is what triggers the validation message.
     private async Task PopulateStaffingOptionsAsync(SchemeFormViewModel model, CancellationToken cancellationToken)
     {
-        var consultants = await lookupApiClient.GetTestConsultantsAsync(cancellationToken);
-        var assessors = await lookupApiClient.GetAssessorsAsync(cancellationToken);
-        var viewers = await lookupApiClient.GetViewersAsync(cancellationToken);
+        var consultantsTask = lookupApiClient.GetTestConsultantsAsync(cancellationToken);
+        var assessorsTask = lookupApiClient.GetAssessorsAsync(cancellationToken);
+        var viewersTask = lookupApiClient.GetViewersAsync(cancellationToken);
+        await Task.WhenAll(consultantsTask, assessorsTask, viewersTask);
+        var consultants = await consultantsTask;
+        var assessors = await assessorsTask;
+        var viewers = await viewersTask;
 
         // Legacy's Primary Test Consultant dropdown opens on "- Please Select -" (it is required);
         // Deputy and Secondary are optional and open on "None".
@@ -626,9 +639,13 @@ public class SchemeController(ISchemeApiClient schemeApiClient, ILookupApiClient
         var namesByKind = new Dictionary<SchemeItemTypeKind, IReadOnlyDictionary<Guid, string>>();
         var optionsByKind = new Dictionary<SchemeItemTypeKind, List<SelectListItem>>();
 
-        foreach (var kind in kinds)
+        var lookups = kinds.Select(kind => lookupApiClient.GetSchemeItemTypesAsync(kind, yearId, cancellationToken)).ToArray();
+        await Task.WhenAll(lookups);
+
+        for (var k = 0; k < kinds.Length; k++)
         {
-            var itemTypes = await lookupApiClient.GetSchemeItemTypesAsync(kind, yearId, cancellationToken);
+            var kind = kinds[k];
+            var itemTypes = await lookups[k];
             namesByKind[kind] = itemTypes.ToDictionary(t => t.ItemTypeId, t => t.Name);
 
             // AC: "Given a test type/criterion item is marked No Longer in Use, When a new
