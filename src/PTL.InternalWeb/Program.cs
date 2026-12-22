@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Options;
 using PTL.ApiClient;
 using PTL.Auth.Entra;
@@ -27,6 +28,9 @@ builder.Services.AddPtlSessionTimeout(builder.Configuration);
 // groups or app roles. Every endpoint requires a signed-in user unless it opts out with [AllowAnonymous].
 builder.Services.AddPtlAuthorization();
 
+// Antiforgery reads the form before [RequestFormLimits] can apply, so only a global limit stops a large
+// schedule post failing with 400 (default 1,024 values).
+builder.Services.Configure<FormOptions>(options => options.ValueCountLimit = 10_000);
 // A refused request lands on the standard Access Denied page (which itself answers 403).
 builder.Services.Configure<CookieAuthenticationOptions>(
     CookieAuthenticationDefaults.AuthenticationScheme,

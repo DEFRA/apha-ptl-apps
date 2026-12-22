@@ -1,5 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Validation;
 using PTL.Core.Distribution;
 using PTL.InternalWeb.ModelBinding;
 
@@ -17,10 +19,15 @@ public sealed class MonthlyDistributionScheduleRowViewModel
     public Guid MonthlyDistributionSchemeId { get; set; }
 #pragma warning restore S6964
 
+    // Display-only: never posted, so never bound or validated. The controller reads them from the API
+    // again whenever the form is redisplayed.
+    [BindNever, ValidateNever]
     public string SchemeIdentifier { get; set; } = string.Empty;
 
+    [BindNever, ValidateNever]
     public string SchemeName { get; set; } = string.Empty;
 
+    [BindNever, ValidateNever]
     public string DistributionReferenceFull { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Distribution Date required.")]
@@ -50,14 +57,19 @@ public sealed class MonthlyDistributionScheduleRowViewModel
 #pragma warning disable S6964
     public bool IsCancelled { get; set; }
 
+    [BindNever, ValidateNever]
     public bool IsAsAvailable { get; set; }
 
+    [BindNever, ValidateNever]
     public int ParticipantCount { get; set; }
 
+    [BindNever, ValidateNever]
     public int TotalSetsOfSamplesRequired { get; set; }
 
+    [BindNever, ValidateNever]
     public bool HasSampleNumbersDefined { get; set; }
 
+    [BindNever, ValidateNever]
     public bool HasIntendedResults { get; set; }
 #pragma warning restore S6964
 
