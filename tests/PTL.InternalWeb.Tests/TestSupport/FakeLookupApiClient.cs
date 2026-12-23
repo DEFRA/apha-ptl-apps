@@ -21,11 +21,34 @@ internal sealed class FakeLookupApiClient : ILookupApiClient
     public SystemSettingsResponse SystemSettings { get; set; } = new(string.Empty, new DateTime(2025, 4, 1));
     public IReadOnlyList<GroupAddressResponse> GroupAddresses { get; set; } = [];
 
+    // Set CallDelay to hold the Scheme form's lookups open so MaxInFlight shows how many ran at once.
+    public TimeSpan CallDelay { get; set; }
+    public int MaxInFlight { get; private set; }
+    private int _inFlight;
+
+    private async Task<T> Tracked<T>(T value)
+    {
+        if (CallDelay <= TimeSpan.Zero)
+        {
+            return value;
+        }
+
+        var now = Interlocked.Increment(ref _inFlight);
+        lock (this)
+        {
+            MaxInFlight = Math.Max(MaxInFlight, now);
+        }
+
+        await Task.Delay(CallDelay);
+        Interlocked.Decrement(ref _inFlight);
+        return value;
+    }
+
     public Task<IReadOnlyList<CountryResponse>> GetCountriesAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(Countries);
 
     public Task<IReadOnlyList<CurrencyResponse>> GetCurrenciesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(Currencies);
+        Tracked(Currencies);
 
     public Task<IReadOnlyList<CustomerTypeResponse>> GetCustomerTypesAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(CustomerTypes);
@@ -40,7 +63,7 @@ internal sealed class FakeLookupApiClient : ILookupApiClient
         Task.FromResult(Years);
 
     public Task<IReadOnlyList<YearResponse>> GetAllYearsAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(AllYears);
+        Tracked(AllYears);
 
     public Task<IReadOnlyList<YearResponse>> GetWeightedPricingYearsAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(WeightedPricingYears);
@@ -49,10 +72,10 @@ internal sealed class FakeLookupApiClient : ILookupApiClient
         Task.FromResult(SchemeCurrencies);
 
     public Task<IReadOnlyList<PostagePricingPlanResponse>> GetPostagePricingPlansForYearAsync(int yearId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(PostagePricingPlans);
+        Tracked(PostagePricingPlans);
 
     public Task<SystemSettingsResponse> GetSystemSettingsAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(SystemSettings);
+        Tracked(SystemSettings);
 
     public Task<IReadOnlyList<GroupAddressResponse>> GetGroupAddressesAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(GroupAddresses);
@@ -67,31 +90,31 @@ internal sealed class FakeLookupApiClient : ILookupApiClient
         Task.FromResult(SchemeMonthEditability);
 
     public Task<IReadOnlyList<ScheduleResponse>> GetSchedulesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(Schedules);
+        Tracked(Schedules);
 
     public Task<IReadOnlyList<ScheduleCodeResponse>> GetScheduleCodesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(ScheduleCodes);
+        Tracked(ScheduleCodes);
 
     public Task<IReadOnlyList<DayResponse>> GetDaysAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(Days);
+        Tracked(Days);
 
     public IReadOnlyList<SchemeUserResponse> TestConsultants { get; set; } = [];
     public IReadOnlyList<SchemeUserResponse> Assessors { get; set; } = [];
     public IReadOnlyList<PTL.Contracts.Participant.ViewerResponse> Viewers { get; set; } = [];
 
     public Task<IReadOnlyList<SchemeUserResponse>> GetTestConsultantsAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(TestConsultants);
+        Tracked(TestConsultants);
 
     public Task<IReadOnlyList<SchemeUserResponse>> GetAssessorsAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(Assessors);
+        Tracked(Assessors);
 
     public Task<IReadOnlyList<PTL.Contracts.Participant.ViewerResponse>> GetViewersAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(Viewers);
+        Tracked(Viewers);
 
     public IReadOnlyList<SchemeItemTypeResponse> SchemeItemTypes { get; set; } = [];
 
     public Task<IReadOnlyList<SchemeItemTypeResponse>> GetSchemeItemTypesAsync(SchemeItemTypeKind kind, int yearId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(SchemeItemTypes);
+        Tracked(SchemeItemTypes);
 
     public IReadOnlyList<TestReturnValueTypeResponse> TestReturnValueTypes { get; set; } = [];
 

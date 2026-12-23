@@ -90,6 +90,16 @@ public sealed class DistributionService(IDistributionRepository distributionRepo
                 continue;
             }
 
+            // A row that matches what is stored needs no write, however many rows the form posted.
+            if (scheme.DistributionDate == row.DistributionDate
+                && scheme.OverseasPostingDate == row.OverseasPostingDate
+                && scheme.DeadlineDate == row.DeadlineDate
+                && scheme.ResultsIssueTargetDate == row.ResultsIssueTargetDate
+                && scheme.IsCancelled == row.IsCancelled)
+            {
+                continue;
+            }
+
             // Round-trip every field the Scheduling screen doesn't edit (Comments/
             // HasIntendedResults/HasSampleNumbersDefined/StoreRatings/SchemeVersionDate) exactly as
             // fetched - only the dates and IsCancelled come from the posted form.

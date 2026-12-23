@@ -357,7 +357,7 @@ public class DistributionControllerTests
     }
 
     [Fact]
-    public void ToggleCancelled_FlipsMatchingRowAndRedisplaysWithoutSaving()
+    public async Task ToggleCancelled_FlipsMatchingRowAndRedisplaysWithoutSaving()
     {
         var schemeId = Guid.NewGuid();
         var apiClient = new FakeDistributionApiClient();
@@ -369,7 +369,7 @@ public class DistributionControllerTests
             Schemes = [new MonthlyDistributionScheduleRowViewModel { MonthlyDistributionSchemeId = schemeId, IsCancelled = false }],
         };
 
-        var result = controller.ToggleCancelled(2026, 4, schemeId, model, ConfirmationFlow.Confirmed);
+        var result = await controller.ToggleCancelled(2026, 4, schemeId, model, ConfirmationFlow.Confirmed, CancellationToken.None);
 
         var view = Assert.IsType<ViewResult>(result);
         Assert.Equal("Schedule", view.ViewName);
@@ -379,7 +379,7 @@ public class DistributionControllerTests
     }
 
     [Fact]
-    public void ToggleCancelled_NotConfirmed_AsksFirstAndLeavesTheRowUnchanged()
+    public async Task ToggleCancelled_NotConfirmed_AsksFirstAndLeavesTheRowUnchanged()
     {
         var schemeId = Guid.NewGuid();
         var controller = CreateController(new FakeDistributionApiClient());
@@ -388,7 +388,7 @@ public class DistributionControllerTests
             Schemes = [new MonthlyDistributionScheduleRowViewModel { MonthlyDistributionSchemeId = schemeId, IsCancelled = false }],
         };
 
-        var result = controller.ToggleCancelled(2026, 4, schemeId, model, null);
+        var result = await controller.ToggleCancelled(2026, 4, schemeId, model, null, CancellationToken.None);
 
         var view = Assert.IsType<ViewResult>(result);
         Assert.Equal(ConfirmationFlow.ViewName, view.ViewName);
@@ -399,7 +399,7 @@ public class DistributionControllerTests
     }
 
     [Fact]
-    public void ToggleCancelled_Declined_RedisplaysTheScheduleUnchanged()
+    public async Task ToggleCancelled_Declined_RedisplaysTheScheduleUnchanged()
     {
         var schemeId = Guid.NewGuid();
         var controller = CreateController(new FakeDistributionApiClient());
@@ -408,7 +408,7 @@ public class DistributionControllerTests
             Schemes = [new MonthlyDistributionScheduleRowViewModel { MonthlyDistributionSchemeId = schemeId, IsCancelled = false }],
         };
 
-        var result = controller.ToggleCancelled(2026, 4, schemeId, model, ConfirmationFlow.Cancelled);
+        var result = await controller.ToggleCancelled(2026, 4, schemeId, model, ConfirmationFlow.Cancelled, CancellationToken.None);
 
         var view = Assert.IsType<ViewResult>(result);
         Assert.Equal("Schedule", view.ViewName);
@@ -418,7 +418,7 @@ public class DistributionControllerTests
     // MonthYearLabel is never posted back, so every redisplay has to re-derive it from the route or
     // the heading renders as "Monthly Distributions - ".
     [Fact]
-    public void ToggleCancelled_RestoresTheMonthYearHeading()
+    public async Task ToggleCancelled_RestoresTheMonthYearHeading()
     {
         var schemeId = Guid.NewGuid();
         var controller = CreateController(new FakeDistributionApiClient());
@@ -427,7 +427,7 @@ public class DistributionControllerTests
             Schemes = [new MonthlyDistributionScheduleRowViewModel { MonthlyDistributionSchemeId = schemeId }],
         };
 
-        var result = controller.ToggleCancelled(2026, 4, schemeId, model, ConfirmationFlow.Confirmed);
+        var result = await controller.ToggleCancelled(2026, 4, schemeId, model, ConfirmationFlow.Confirmed, CancellationToken.None);
 
         var redisplayed = Assert.IsType<MonthlyDistributionScheduleViewModel>(Assert.IsType<ViewResult>(result).Model);
         Assert.Equal("Apr 2026", redisplayed.MonthYearLabel);
@@ -503,11 +503,11 @@ public class DistributionControllerTests
     }
 
     [Fact]
-    public void ToggleCancelled_PublishesScheduleAsTheBreadcrumbAction()
+    public async Task ToggleCancelled_PublishesScheduleAsTheBreadcrumbAction()
     {
         var controller = CreateController(new FakeDistributionApiClient());
 
-        controller.ToggleCancelled(2026, 4, Guid.NewGuid(), new MonthlyDistributionScheduleViewModel(), ConfirmationFlow.Confirmed);
+        await controller.ToggleCancelled(2026, 4, Guid.NewGuid(), new MonthlyDistributionScheduleViewModel(), ConfirmationFlow.Confirmed, CancellationToken.None);
 
         Assert.Equal(nameof(DistributionController.Schedule), controller.ViewData[BreadcrumbRouteValues.Action]);
     }
@@ -526,7 +526,7 @@ public class DistributionControllerTests
     }
 
     [Fact]
-    public void ToggleCancelled_UnknownScheme_LeavesEveryRowUnchanged()
+    public async Task ToggleCancelled_UnknownScheme_LeavesEveryRowUnchanged()
     {
         var schemeId = Guid.NewGuid();
         var controller = CreateController(new FakeDistributionApiClient());
@@ -535,11 +535,132 @@ public class DistributionControllerTests
             Schemes = [new MonthlyDistributionScheduleRowViewModel { MonthlyDistributionSchemeId = schemeId, IsCancelled = false }],
         };
 
-        var result = controller.ToggleCancelled(2026, 4, Guid.NewGuid(), model, ConfirmationFlow.Confirmed);
+        var result = await controller.ToggleCancelled(2026, 4, Guid.NewGuid(), model, ConfirmationFlow.Confirmed, CancellationToken.None);
 
         var view = Assert.IsType<ViewResult>(result);
         var updatedModel = Assert.IsType<MonthlyDistributionScheduleViewModel>(view.Model);
         Assert.False(updatedModel.Schemes.Single().IsCancelled);
+    }
+
+    private static MonthlyDistributionResponse StoredSchedule(Guid schemeId) =>
+        new(Guid.NewGuid(), 2026, 4,
+        [
+            new MonthlyDistributionSchemeResponse(schemeId, Guid.NewGuid(), "PT0060", "Mastitis bovine", "17152A/BA",
+                new DateTime(2026, 4, 1), new DateTime(2026, 4, 1), new DateTime(2026, 4, 5), new DateTime(2026, 4, 10),
+                ParticipantCount: 3, TotalSetsOfSamplesRequired: 5, HasSampleNumbersDefined: true, HasIntendedResults: true,
+                IsCancelled: false, IsAsAvailable: true),
+        ]);
+
+    [Fact]
+    public async Task Schedule_Post_InvalidModelState_RestoresDisplayFieldsAndKeepsTheUnsavedEdits()
+    {
+        var schemeId = Guid.NewGuid();
+        var controller = CreateController(new FakeDistributionApiClient { Schedule = StoredSchedule(schemeId) });
+        controller.ModelState.AddModelError("Schemes[0].DeadlineDate", "Deadline Date required.");
+        var model = new MonthlyDistributionScheduleViewModel
+        {
+            Schemes =
+            [
+                new MonthlyDistributionScheduleRowViewModel
+                {
+                    MonthlyDistributionSchemeId = schemeId,
+                    DistributionDate = new DateTime(2026, 4, 2),
+                    IsCancelled = true,
+                },
+            ],
+        };
+
+        var result = await controller.Schedule(2026, 4, model, "save", CancellationToken.None);
+
+        var view = Assert.IsType<ViewResult>(result);
+        Assert.Same(model, view.Model);
+        var row = Assert.Single(model.Schemes);
+        Assert.Equal("PT0060", row.SchemeIdentifier);
+        Assert.Equal("Mastitis bovine", row.SchemeName);
+        Assert.Equal("17152A/BA", row.DistributionReferenceFull);
+        Assert.True(row.IsAsAvailable);
+        Assert.Equal(3, row.ParticipantCount);
+        Assert.Equal(5, row.TotalSetsOfSamplesRequired);
+        Assert.True(row.HasSampleNumbersDefined);
+        Assert.True(row.HasIntendedResults);
+        Assert.Equal(new DateTime(2026, 4, 2), row.DistributionDate);
+        Assert.Null(row.DeadlineDate);
+        Assert.True(row.IsCancelled);
+    }
+
+    [Fact]
+    public async Task Schedule_Post_SaveFails_RestoresDisplayFields()
+    {
+        var schemeId = Guid.NewGuid();
+        var apiClient = new FakeDistributionApiClient
+        {
+            Schedule = StoredSchedule(schemeId),
+            SaveResult = new MonthlyDistributionScheduleSaveResult(false, new Dictionary<Guid, string[]> { [schemeId] = ["Deadline Date needs to be after the UK Posting date."] }),
+        };
+        var controller = CreateController(apiClient);
+        var model = new MonthlyDistributionScheduleViewModel
+        {
+            Schemes =
+            [
+                new MonthlyDistributionScheduleRowViewModel
+                {
+                    MonthlyDistributionSchemeId = schemeId,
+                    DistributionDate = new DateTime(2026, 4, 1),
+                    OverseasPostingDate = new DateTime(2026, 4, 1),
+                    DeadlineDate = new DateTime(2026, 3, 30),
+                    ResultsIssueTargetDate = new DateTime(2026, 4, 10),
+                },
+            ],
+        };
+
+        await controller.Schedule(2026, 4, model, "save", CancellationToken.None);
+
+        Assert.Equal("PT0060: Mastitis bovine", model.Schemes.Single().SchemeHeading);
+        Assert.Equal(new DateTime(2026, 3, 30), model.Schemes.Single().DeadlineDate);
+        Assert.False(controller.ModelState.IsValid);
+    }
+
+    [Fact]
+    public async Task ToggleCancelled_NotConfirmed_NamesTheSchemeFromTheStoredSchedule()
+    {
+        var schemeId = Guid.NewGuid();
+        var controller = CreateController(new FakeDistributionApiClient { Schedule = StoredSchedule(schemeId) });
+        controller.Url = new FakeUrlHelper();
+        var model = new MonthlyDistributionScheduleViewModel
+        {
+            Schemes = [new MonthlyDistributionScheduleRowViewModel { MonthlyDistributionSchemeId = schemeId }],
+        };
+
+        var result = await controller.ToggleCancelled(2026, 4, schemeId, model, null, CancellationToken.None);
+
+        var page = Assert.IsType<ConfirmationPageViewModel>(Assert.IsType<ViewResult>(result).Model);
+        Assert.Equal("PT0060: Mastitis bovine", page.Caption);
+    }
+
+    [Fact]
+    public async Task ToggleCancelled_Confirmed_KeepsUnsavedEditsAndRestoresDisplayFields()
+    {
+        var schemeId = Guid.NewGuid();
+        var controller = CreateController(new FakeDistributionApiClient { Schedule = StoredSchedule(schemeId) });
+        var model = new MonthlyDistributionScheduleViewModel
+        {
+            Schemes =
+            [
+                new MonthlyDistributionScheduleRowViewModel
+                {
+                    MonthlyDistributionSchemeId = schemeId,
+                    DeadlineDate = new DateTime(2026, 4, 9),
+                },
+            ],
+        };
+
+        var result = await controller.ToggleCancelled(2026, 4, schemeId, model, ConfirmationFlow.Confirmed, CancellationToken.None);
+
+        var row = Assert.Single(Assert.IsType<MonthlyDistributionScheduleViewModel>(Assert.IsType<ViewResult>(result).Model).Schemes);
+        Assert.True(row.IsCancelled);
+        Assert.Equal(new DateTime(2026, 4, 9), row.DeadlineDate);
+        Assert.Equal("[Not Commenced] PT0060: Mastitis bovine", row.SchemeHeading);
+        Assert.Equal(3, row.ParticipantCount);
     }
 
     private static readonly Guid ParticipantsSchemeId = Guid.Parse("11111111-1111-1111-1111-111111111111");

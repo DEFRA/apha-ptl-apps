@@ -1030,12 +1030,13 @@ public class SchemeRepositoryTests
         Assert.Equal(1, Single("spuTestResultItem", "@TestResultItemId", stored.ResultItemId).ParameterValue("@Order"));
         Assert.Equal(2, Single("spiTestResultItem", "@TestResultItemId", newResultId).ParameterValue("@Order"));
 
-        Assert.Equal(1, Single("spuCategoryItem", "@CategoryItemId", stored.CategoryId).ParameterValue("@Order"));
+        // The stored category and criterion keep position 1, so there is nothing to update.
+        Assert.DoesNotContain(writes, c => c.CommandText.StartsWith("EXEC dbo.spuCategoryItem ", StringComparison.Ordinal));
         var insertedCategory = Single("spiCategoryItem", "@CategoryItemId", newCategoryId);
         Assert.Equal(2, insertedCategory.ParameterValue("@Order"));
         Assert.Equal(stored.TestId, insertedCategory.ParameterValue("@TestId"));
 
-        Assert.Equal(1, Single("spuCriterionItem", "@CriterionItemId", stored.CriterionId).ParameterValue("@Order"));
+        Assert.DoesNotContain(writes, c => c.CommandText.StartsWith("EXEC dbo.spuCriterionItem ", StringComparison.Ordinal));
         var insertedCriterion = Single("spiCriterionItem", "@CriterionItemId", newCriterionId);
         Assert.Equal(2, insertedCriterion.ParameterValue("@Order"));
         Assert.Equal(stored.CategoryId, insertedCriterion.ParameterValue("@CategoryItemId"));
@@ -1119,6 +1120,171 @@ public class SchemeRepositoryTests
         Deleted("spdTestMethodItem", "@TestMethodItemId", stored.MethodItemId);
         Assert.DoesNotContain(writes, c => c.CommandText.StartsWith("EXEC dbo.spdTest ", StringComparison.Ordinal));
         Assert.Contains(writes, c => c.CommandText.StartsWith("EXEC dbo.spuTest ", StringComparison.Ordinal));
+    }
+
+    // A save posts the whole scheme, but only the rows whose written columns changed need an update.
+    private static CoreScheme SchemeMatchingTheStoredTree(StoredTree stored)
+    {
+        Guid TypeOf(int table, string column) => (Guid)stored.Data.Tables[table].Rows[0][column];
+        return new CoreScheme
+        {
+            SchemeId = stored.SchemeId,
+            YearId = 2026,
+            Name = "Test Scheme",
+            Tests =
+            [
+                new SchemeTest
+                {
+                    TestId = stored.TestId,
+                    TestTypeId = TypeOf(2, "fldTestTypeId"),
+                    MethodItems = [new SchemeTestMethodItem { TestMethodItemId = stored.MethodItemId, TestMethodItemTypeId = TypeOf(3, "fldTestMethodItemTypeId") }],
+                    ResultItems = [new SchemeTestResultItem { TestResultItemId = stored.ResultItemId, TestResultItemTypeId = TypeOf(4, "fldTestResultItemTypeId") }],
+                    Categories =
+                    [
+                        new SchemeCategoryItem
+                        {
+                            CategoryItemId = stored.CategoryId,
+                            CategoryItemTypeId = TypeOf(5, "fldCategoryItemTypeId"),
+                            Criteria = [new SchemeCriterionItem { CriterionItemId = stored.CriterionId, CriterionItemTypeId = TypeOf(6, "fldCriterionItemTypeId") }],
+                        },
+                    ],
+                },
+            ],
+        };
+    }
+
+    private static IEnumerable<FakeDbCommand> ChildUpdates(FakeDbConnection connection) =>
+        Writes(connection).Where(c => c.CommandText.StartsWith("EXEC dbo.spu", StringComparison.Ordinal) && c.CommandText != UpdateSql);
+
+    [Fact]
+    public async Task UpdateAsync_StoredTreeUnchanged_RunsNoChildUpdate()
+    {
+        var stored = StoredTreeWithEveryLevel();
+
+        var (connection, _) = await RunUpdateAsync(SchemeMatchingTheStoredTree(stored), null, stored.Data);
+
+        Assert.Empty(ChildUpdates(connection));
+        Assert.Contains(Writes(connection), c => c.CommandText == UpdateSql);
+        Assert.DoesNotContain(Writes(connection), c => c.CommandText.StartsWith("EXEC dbo.spi", StringComparison.Ordinal));
+        Assert.DoesNotContain(Writes(connection), c => c.CommandText.StartsWith("EXEC dbo.spd", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ChangedTypeOnEachStoredRow_UpdatesOnlyThatRow()
+    {
+        var stored = StoredTreeWithEveryLevel();
+        var scheme = SchemeMatchingTheStoredTree(stored);
+        scheme.Tests[0].TestTypeId = Guid.NewGuid();
+        scheme.Tests[0].MethodItems[0].TestMethodItemTypeId = Guid.NewGuid();
+
+        var (connection, _) = await RunUpdateAsync(scheme, null, stored.Data);
+
+        var updates = ChildUpdates(connection).Select(c => c.CommandText.Split(' ')[1]).ToList();
+        Assert.Equal(["dbo.spuTest", "dbo.spuTestMethodItem"], updates);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_StoredCategoryAndCriterionMovedDown_AreUpdatedWithTheirNewPosition()
+    {
+        var stored = StoredTreeWithEveryLevel();
+        var scheme = SchemeMatchingTheStoredTree(stored);
+        var storedCategory = scheme.Tests[0].Categories[0];
+        var storedCriterion = storedCategory.Criteria[0];
+        storedCategory.Criteria = [new SchemeCriterionItem { CriterionItemId = Guid.NewGuid(), CriterionItemTypeId = Guid.NewGuid() }, storedCriterion];
+        scheme.Tests[0].Categories = [new SchemeCategoryItem { CategoryItemId = Guid.NewGuid(), CategoryItemTypeId = Guid.NewGuid() }, storedCategory];
+
+        var (connection, _) = await RunUpdateAsync(scheme, null, stored.Data);
+
+        var category = Assert.Single(ChildUpdates(connection), c => c.CommandText.StartsWith("EXEC dbo.spuCategoryItem ", StringComparison.Ordinal));
+        Assert.Equal(2, category.ParameterValue("@Order"));
+        var criterion = Assert.Single(ChildUpdates(connection), c => c.CommandText.StartsWith("EXEC dbo.spuCriterionItem ", StringComparison.Ordinal));
+        Assert.Equal(2, criterion.ParameterValue("@Order"));
+    }
+
+    private static DataSet StoredSchemeWithPriceAndTabulation(Guid schemeId, Guid schemeCurrencyId, Guid currencyId, decimal price, Guid tabulationId)
+    {
+        var prices = EmptyPriceTable();
+        prices.Rows.Add(schemeCurrencyId, currencyId, price);
+
+        var data = new DataSet();
+        data.Tables.Add(SchemeTable(schemeId));
+        data.Tables.Add(prices);
+        data.Tables.Add(TestTable(Guid.NewGuid(), schemeId, includeRow: false));
+        data.Tables.Add(ItemTable("fldTestMethodItemId", "fldTestMethodItemTypeId", "fldTestMethodItemType", Guid.NewGuid(), "x").Clone());
+        data.Tables.Add(ItemTable("fldTestResultItemId", "fldTestResultItemTypeId", "fldTestResultItemType", Guid.NewGuid(), "x").Clone());
+        data.Tables.Add(CategoryTable(Guid.NewGuid(), Guid.NewGuid()).Clone());
+        data.Tables.Add(CriterionTable(Guid.NewGuid()).Clone());
+        data.Tables.Add(TabulationTable(tabulationId, schemeId));
+        data.Tables.Add(EmptyTabulationLinkTable("fldTabulationTestMethodItemId", "fldTestMethodItemId"));
+        data.Tables.Add(EmptyTabulationLinkTable("fldTabulationTestResultItemId", "fldTestResultItemId"));
+        return data;
+    }
+
+    [Theory]
+    [InlineData(5.00, false)]
+    [InlineData(5.004, false)]
+    [InlineData(6.00, true)]
+    public async Task UpdateAsync_StoredPrice_IsOnlyUpdatedWhenItsStoredValueChanges(double posted, bool updated)
+    {
+        var schemeId = Guid.NewGuid();
+        var schemeCurrencyId = Guid.NewGuid();
+        var currencyId = Guid.NewGuid();
+        var stored = StoredSchemeWithPriceAndTabulation(schemeId, schemeCurrencyId, currencyId, 5.00m, Guid.NewGuid());
+        var scheme = new CoreScheme
+        {
+            SchemeId = schemeId,
+            YearId = 2026,
+            Name = "Test Scheme",
+            Prices = [new SchemeCurrencyPrice { SchemeCurrencyId = schemeCurrencyId, CurrencyId = currencyId, Price = (decimal)posted }],
+        };
+
+        var (connection, _) = await RunUpdateAsync(scheme, null, stored);
+
+        Assert.Equal(updated, Writes(connection).Any(c => c.CommandText == UpdatePriceSql));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_StoredPriceForAnotherCurrency_IsUpdated()
+    {
+        var schemeId = Guid.NewGuid();
+        var schemeCurrencyId = Guid.NewGuid();
+        var stored = StoredSchemeWithPriceAndTabulation(schemeId, schemeCurrencyId, Guid.NewGuid(), 5.00m, Guid.NewGuid());
+        var scheme = new CoreScheme
+        {
+            SchemeId = schemeId,
+            YearId = 2026,
+            Name = "Test Scheme",
+            Prices = [new SchemeCurrencyPrice { SchemeCurrencyId = schemeCurrencyId, CurrencyId = Guid.NewGuid(), Price = 5.00m }],
+        };
+
+        var (connection, _) = await RunUpdateAsync(scheme, null, stored);
+
+        Assert.Contains(Writes(connection), c => c.CommandText == UpdatePriceSql);
+    }
+
+    [Theory]
+    [InlineData("Published", false, false)]
+    [InlineData("Renamed", false, true)]
+    [InlineData("Published", true, true)]
+    public async Task UpdateAsync_StoredTabulation_IsOnlyUpdatedWhenAColumnChanges(string name, bool showRatings, bool updated)
+    {
+        var schemeId = Guid.NewGuid();
+        var tabulationId = Guid.NewGuid();
+        var stored = StoredSchemeWithPriceAndTabulation(schemeId, Guid.NewGuid(), Guid.NewGuid(), 5.00m, tabulationId);
+        var scheme = new CoreScheme
+        {
+            SchemeId = schemeId,
+            YearId = 2026,
+            Name = "Test Scheme",
+            Tabulations =
+            [
+                new SchemeTabulation { TabulationId = tabulationId, Name = name, ShowRatings = showRatings, AvailableToParticipants = true, AvailableToViewers = true },
+            ],
+        };
+
+        var (connection, _) = await RunUpdateAsync(scheme, null, stored);
+
+        Assert.Equal(updated, Writes(connection).Any(c => c.CommandText.StartsWith("EXEC dbo.spuTabulation ", StringComparison.Ordinal)));
     }
 
     [Fact]

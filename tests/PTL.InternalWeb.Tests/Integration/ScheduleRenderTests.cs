@@ -103,6 +103,25 @@ public partial class ScheduleRenderTests : IClassFixture<WebApplicationFactory<P
     }
 
     [Fact]
+    public async Task Get_PostsOnlyTheEditableFieldsForEachRow()
+    {
+        var html = await GetHtmlAsync();
+
+        var names = Regex.Matches(html, "name=\"(Schemes\\[0\\]\\.[A-Za-z]+)\"").Select(m => m.Groups[1].Value).Distinct().Order().ToList();
+
+        Assert.Equal(
+            [
+                "Schemes[0].DeadlineDate",
+                "Schemes[0].DistributionDate",
+                "Schemes[0].IsCancelled",
+                "Schemes[0].MonthlyDistributionSchemeId",
+                "Schemes[0].OverseasPostingDate",
+                "Schemes[0].ResultsIssueTargetDate",
+            ],
+            names);
+    }
+
+    [Fact]
     public async Task Post_ValidationFailure_KeepsTheMonthYearHeading()
     {
         var client = _factory.CreateClient();
@@ -117,8 +136,6 @@ public partial class ScheduleRenderTests : IClassFixture<WebApplicationFactory<P
                 ["__RequestVerificationToken"] = token,
                 ["command"] = "apply",
                 ["Schemes[0].MonthlyDistributionSchemeId"] = SchemeId.ToString(),
-                ["Schemes[0].SchemeIdentifier"] = "PT0060",
-                ["Schemes[0].SchemeName"] = "Mastitis bovine",
                 ["Schemes[0].DistributionDate"] = "01/01/2027",
                 ["Schemes[0].OverseasPostingDate"] = "01/01/2027",
                 ["Schemes[0].DeadlineDate"] = string.Empty,
@@ -130,7 +147,32 @@ public partial class ScheduleRenderTests : IClassFixture<WebApplicationFactory<P
 
         Assert.Contains("Monthly Distributions - Jan 2027</h1>", html, StringComparison.Ordinal);
         Assert.Contains("Deadline Date required.", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("SchemeName field is required", html, StringComparison.Ordinal);
+        Assert.Contains("PT0060: Mastitis bovine", html, StringComparison.Ordinal);
         Assert.Matches("^/Distribution(/Index)?\\?year=2026$", CancelHref(html));
+    }
+
+    // The default 1,024 form-value limit used to fail antiforgery with a 400 for a month of about 73 schemes.
+    [Fact]
+    public async Task Post_MoreThan1024FormValues_IsNotRefusedForSize()
+    {
+        var client = _factory.CreateClient();
+        _apiClient.Schedule = Schedule(2026, 4);
+        var form = await client.GetAsync("/Distribution/Schedule?year=2026&monthId=4");
+        var token = AntiforgeryTokenPattern().Match(await form.Content.ReadAsStringAsync()).Groups[1].Value;
+        var fields = new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token,
+            ["command"] = "save",
+        };
+        for (var i = 0; i < 1500; i++)
+        {
+            fields[$"filler{i}"] = "x";
+        }
+
+        var response = await client.PostAsync("/Distribution/Schedule?year=2026&monthId=4", new FormUrlEncodedContent(fields));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Fact]
@@ -147,8 +189,6 @@ public partial class ScheduleRenderTests : IClassFixture<WebApplicationFactory<P
             {
                 ["__RequestVerificationToken"] = token,
                 ["Schemes[0].MonthlyDistributionSchemeId"] = SchemeId.ToString(),
-                ["Schemes[0].SchemeIdentifier"] = "PT0060",
-                ["Schemes[0].SchemeName"] = "Mastitis bovine",
                 ["Schemes[0].IsCancelled"] = "false",
                 ["Schemes[0].DistributionDate"] = "01/04/2026",
                 ["Schemes[0].OverseasPostingDate"] = "01/04/2026",

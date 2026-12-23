@@ -277,6 +277,18 @@ public partial class SchemeControllerTests
         Assert.IsType<PTL.InternalWeb.Features.Scheme.SchemeFormViewModel>(view.Model);
     }
 
+    // The form's lookups used to run one after another; each Edit, Create and failed save paid for all of them in turn.
+    [Fact]
+    public async Task Create_Get_LoadsTheFormLookupsConcurrently()
+    {
+        var lookup = new FakeLookupApiClient { CallDelay = TimeSpan.FromMilliseconds(150) };
+        var controller = CreateController(new FakeSchemeApiClient(), lookup);
+
+        await controller.Create(cancellationToken: CancellationToken.None);
+
+        Assert.True(lookup.MaxInFlight >= 10, $"Expected the lookups to overlap, but at most {lookup.MaxInFlight} ran at once.");
+    }
+
     [Fact]
     public async Task Create_Get_DefaultsToNextYearAndDerivesStartDate()
     {

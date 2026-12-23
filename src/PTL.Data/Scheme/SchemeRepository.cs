@@ -144,7 +144,7 @@ public sealed class SchemeRepository(IDbConnectionFactory connectionFactory) : I
         var db = new Db(connection, null);
 
         await db.ExecuteAsync(InsertSql, BuildParameters(scheme));
-        await SavePricesAsync(db, scheme);
+        await SavePricesAsync(db, scheme, []);
         await SaveChildCollectionsAsync(db, scheme, await GetByIdAsync(scheme.SchemeId, cancellationToken), null);
         var created = await GetByIdAsync(scheme.SchemeId, cancellationToken);
         return created ?? throw new InvalidOperationException($"Scheme {scheme.SchemeId} was inserted but could not be re-read.");
@@ -174,7 +174,7 @@ public sealed class SchemeRepository(IDbConnectionFactory connectionFactory) : I
             await WriteAuditAsync(db, audit);
         }
 
-        await SavePricesAsync(db, scheme);
+        await SavePricesAsync(db, scheme, existing?.Prices ?? []);
         await SaveChildCollectionsAsync(db, scheme, existing, audit);
         transaction.Commit();
 
@@ -191,14 +191,23 @@ public sealed class SchemeRepository(IDbConnectionFactory connectionFactory) : I
     // Legacy SchemeCurrencyCollection.Update: insert rows that have no id yet, update the rest.
     // There is no spdSchemeCurrency, so a currency link is never deleted. Arguments are bound by
     // name - a positional EXEC would silently depend on the procedure's declaration order.
-    private static async Task SavePricesAsync(Db db, CoreScheme scheme)
+    // A stored row whose written columns already match is not updated again.
+    private static async Task SavePricesAsync(Db db, CoreScheme scheme, IList<SchemeCurrencyPrice> existingPrices)
     {
+        var storedById = ById(existingPrices, p => p.SchemeCurrencyId);
+
         foreach (var price in scheme.Prices)
         {
             var isNew = price.SchemeCurrencyId == Guid.Empty;
             if (isNew)
             {
                 price.SchemeCurrencyId = Guid.NewGuid();
+            }
+            else if (storedById.TryGetValue(price.SchemeCurrencyId, out var stored)
+                && stored.CurrencyId == price.CurrencyId
+                && ToStoredPrice(stored.Price) == ToStoredPrice(price.Price))
+            {
+                continue;
             }
 
             var sql = isNew
@@ -215,6 +224,13 @@ public sealed class SchemeRepository(IDbConnectionFactory connectionFactory) : I
         }
     }
 
+    // spuSchemeCurrency takes decimal(18,2), so that is the precision a stored price is compared at.
+    private static decimal ToStoredPrice(decimal price) => Math.Round(price, 2, MidpointRounding.AwayFromZero);
+
+    // Rows are matched by id; a row not found is treated as not stored, so it is written as before.
+    private static Dictionary<Guid, T> ById<T>(IEnumerable<T> rows, Func<T, Guid> id) =>
+        rows.DistinctBy(id).ToDictionary(id);
+
     // The Tests and Results Tabulations tabs are staged in the form and written as a unit, in
     // legacy's order: Tests.UpdateNotDelete, then Tabulations.Update, then Tests.UpdateDeleteOnly.
     // Deleting tests last matters because tabulation link rows reference their items.
@@ -228,14 +244,16 @@ public sealed class SchemeRepository(IDbConnectionFactory connectionFactory) : I
     }
 
     // Ids are generated client-side when an item is staged (legacy does the same), so a row is
-    // new when it is not already present rather than when its id is empty.
+    // new when it is not already present rather than when its id is empty. A stored row is only
+    // updated when a column its update procedure writes (type, parent or order) has changed.
     private static async Task SaveTestsAsync(Db db, CoreScheme scheme, IList<SchemeTest> existingTests)
     {
-        var existingTestIds = existingTests.Select(t => t.TestId).ToHashSet();
-        var existingResultItemIds = existingTests.SelectMany(t => t.ResultItems).Select(i => i.TestResultItemId).ToHashSet();
-        var existingMethodItemIds = existingTests.SelectMany(t => t.MethodItems).Select(i => i.TestMethodItemId).ToHashSet();
-        var existingCategoryIds = existingTests.SelectMany(t => t.Categories).Select(c => c.CategoryItemId).ToHashSet();
-        var existingCriterionIds = existingTests.SelectMany(t => t.Categories).SelectMany(c => c.Criteria).Select(c => c.CriterionItemId).ToHashSet();
+        var storedTests = ById(existingTests, t => t.TestId);
+        var stored = new StoredItems(
+            ById(existingTests.SelectMany(t => t.ResultItems), i => i.TestResultItemId),
+            ById(existingTests.SelectMany(t => t.MethodItems), i => i.TestMethodItemId),
+            ById(existingTests.SelectMany(t => t.Categories), c => c.CategoryItemId),
+            ById(existingTests.SelectMany(t => t.Categories).SelectMany(c => c.Criteria), c => c.CriterionItemId));
 
         for (var testIndex = 0; testIndex < scheme.Tests.Count; testIndex++)
         {
@@ -247,20 +265,47 @@ public sealed class SchemeRepository(IDbConnectionFactory connectionFactory) : I
                 test.TestId = Guid.NewGuid();
             }
 
-            await UpsertAsync(db, !existingTestIds.Contains(test.TestId),
+            var isStored = storedTests.TryGetValue(test.TestId, out var storedTest);
+            await UpsertAsync(db, !isStored, isStored && IsChanged(storedTest!, test),
                 "EXEC dbo.spiTest @TestId = @TestId, @TestTypeId = @TestTypeId, @SchemeId = @SchemeId, @Order = @Order",
                 "EXEC dbo.spuTest @TestId = @TestId, @TestTypeId = @TestTypeId, @SchemeId = @SchemeId, @Order = @Order",
                 () => new { test.TestId, test.TestTypeId, test.SchemeId, test.Order });
 
-            await SaveTestChildrenAsync(db, test, existingResultItemIds, existingMethodItemIds, existingCategoryIds, existingCriterionIds);
+            await SaveTestChildrenAsync(db, test, stored);
         }
     }
+
+    private sealed record StoredItems(
+        Dictionary<Guid, SchemeTestResultItem> ResultItems,
+        Dictionary<Guid, SchemeTestMethodItem> MethodItems,
+        Dictionary<Guid, SchemeCategoryItem> Categories,
+        Dictionary<Guid, SchemeCriterionItem> Criteria);
+
+    private static bool IsChanged(SchemeTest stored, SchemeTest test) =>
+        stored.TestTypeId != test.TestTypeId || stored.SchemeId != test.SchemeId || stored.Order != test.Order;
+
+    private static bool IsChanged(SchemeTestResultItem stored, SchemeTestResultItem item) =>
+        stored.TestResultItemTypeId != item.TestResultItemTypeId || stored.TestId != item.TestId || stored.Order != item.Order;
+
+    private static bool IsChanged(SchemeTestMethodItem stored, SchemeTestMethodItem item) =>
+        stored.TestMethodItemTypeId != item.TestMethodItemTypeId || stored.TestId != item.TestId || stored.Order != item.Order;
+
+    private static bool IsChanged(SchemeTabulation stored, SchemeTabulation tabulation) =>
+        stored.SchemeId != tabulation.SchemeId
+        || !string.Equals(stored.Name, tabulation.Name, StringComparison.Ordinal)
+        || stored.IntendedResultsOnly != tabulation.IntendedResultsOnly
+        || stored.SingleParticipantTabulation != tabulation.SingleParticipantTabulation
+        || stored.ShowRatings != tabulation.ShowRatings
+        || stored.AvailableToParticipants != tabulation.AvailableToParticipants
+        || stored.AvailableToViewers != tabulation.AvailableToViewers;
 
     // Legacy TabulationCollection.Update: upsert each tabulation, reconcile its item links by
     // insert/delete (neither link table has an update procedure), then delete tabulations that
     // are no longer present.
     private static async Task SaveTabulationsAsync(Db db, CoreScheme scheme, IList<SchemeTabulation> existingTabulations, SchemeAuditWrite? audit)
     {
+        var storedTabulations = ById(existingTabulations, t => t.TabulationId);
+
         foreach (var tabulation in scheme.Tabulations)
         {
             tabulation.SchemeId = scheme.SchemeId;
@@ -269,8 +314,8 @@ public sealed class SchemeRepository(IDbConnectionFactory connectionFactory) : I
                 tabulation.TabulationId = Guid.NewGuid();
             }
 
-            var isNew = existingTabulations.All(t => t.TabulationId != tabulation.TabulationId);
-            await UpsertAsync(db, isNew,
+            var isStored = storedTabulations.TryGetValue(tabulation.TabulationId, out var storedTabulation);
+            await UpsertAsync(db, !isStored, isStored && IsChanged(storedTabulation!, tabulation),
                 "EXEC dbo.spiTabulation @TabulationId = @TabulationId, @SchemeId = @SchemeId, @Name = @Name, @IntendedResultsOnly = @IntendedResultsOnly, @SingleParticipantTabulation = @SingleParticipantTabulation, @ShowRatings = @ShowRatings, @AvailableToParticipants = @AvailableToParticipants, @AvailableToViewers = @AvailableToViewers",
                 "EXEC dbo.spuTabulation @TabulationId = @TabulationId, @SchemeId = @SchemeId, @Name = @Name, @IntendedResultsOnly = @IntendedResultsOnly, @SingleParticipantTabulation = @SingleParticipantTabulation, @ShowRatings = @ShowRatings, @AvailableToParticipants = @AvailableToParticipants, @AvailableToViewers = @AvailableToViewers",
                 () => new
@@ -330,20 +375,14 @@ public sealed class SchemeRepository(IDbConnectionFactory connectionFactory) : I
         }
     }
 
-    private static async Task SaveTestChildrenAsync(
-        Db db,
-        SchemeTest test,
-        HashSet<Guid> existingResultItemIds,
-        HashSet<Guid> existingMethodItemIds,
-        HashSet<Guid> existingCategoryIds,
-        HashSet<Guid> existingCriterionIds)
+    private static async Task SaveTestChildrenAsync(Db db, SchemeTest test, StoredItems stored)
     {
-        await SaveResultItemsAsync(db, test, existingResultItemIds);
-        await SaveMethodItemsAsync(db, test, existingMethodItemIds);
-        await SaveCategoriesAsync(db, test, existingCategoryIds, existingCriterionIds);
+        await SaveResultItemsAsync(db, test, stored.ResultItems);
+        await SaveMethodItemsAsync(db, test, stored.MethodItems);
+        await SaveCategoriesAsync(db, test, stored.Categories, stored.Criteria);
     }
 
-    private static async Task SaveResultItemsAsync(Db db, SchemeTest test, HashSet<Guid> existingResultItemIds)
+    private static async Task SaveResultItemsAsync(Db db, SchemeTest test, Dictionary<Guid, SchemeTestResultItem> storedItems)
     {
         for (var i = 0; i < test.ResultItems.Count; i++)
         {
@@ -355,14 +394,15 @@ public sealed class SchemeRepository(IDbConnectionFactory connectionFactory) : I
                 item.TestResultItemId = Guid.NewGuid();
             }
 
-            await UpsertAsync(db, !existingResultItemIds.Contains(item.TestResultItemId),
+            var isStored = storedItems.TryGetValue(item.TestResultItemId, out var storedItem);
+            await UpsertAsync(db, !isStored, isStored && IsChanged(storedItem!, item),
                 "EXEC dbo.spiTestResultItem @TestResultItemId = @TestResultItemId, @TestResultItemTypeId = @TestResultItemTypeId, @TestId = @TestId, @Order = @Order",
                 "EXEC dbo.spuTestResultItem @TestResultItemId = @TestResultItemId, @TestResultItemTypeId = @TestResultItemTypeId, @TestId = @TestId, @Order = @Order",
                 () => new { item.TestResultItemId, item.TestResultItemTypeId, item.TestId, item.Order });
         }
     }
 
-    private static async Task SaveMethodItemsAsync(Db db, SchemeTest test, HashSet<Guid> existingMethodItemIds)
+    private static async Task SaveMethodItemsAsync(Db db, SchemeTest test, Dictionary<Guid, SchemeTestMethodItem> storedItems)
     {
         for (var i = 0; i < test.MethodItems.Count; i++)
         {
@@ -374,7 +414,8 @@ public sealed class SchemeRepository(IDbConnectionFactory connectionFactory) : I
                 item.TestMethodItemId = Guid.NewGuid();
             }
 
-            await UpsertAsync(db, !existingMethodItemIds.Contains(item.TestMethodItemId),
+            var isStored = storedItems.TryGetValue(item.TestMethodItemId, out var storedItem);
+            await UpsertAsync(db, !isStored, isStored && IsChanged(storedItem!, item),
                 "EXEC dbo.spiTestMethodItem @TestMethodItemId = @TestMethodItemId, @TestMethodItemTypeId = @TestMethodItemTypeId, @TestId = @TestId, @Order = @Order",
                 "EXEC dbo.spuTestMethodItem @TestMethodItemId = @TestMethodItemId, @TestMethodItemTypeId = @TestMethodItemTypeId, @TestId = @TestId, @Order = @Order",
                 () => new { item.TestMethodItemId, item.TestMethodItemTypeId, item.TestId, item.Order });
@@ -386,8 +427,8 @@ public sealed class SchemeRepository(IDbConnectionFactory connectionFactory) : I
     private static async Task SaveCategoriesAsync(
         Db db,
         SchemeTest test,
-        HashSet<Guid> existingCategoryIds,
-        HashSet<Guid> existingCriterionIds)
+        Dictionary<Guid, SchemeCategoryItem> storedCategories,
+        Dictionary<Guid, SchemeCriterionItem> storedCriteria)
     {
         for (var i = 0; i < test.Categories.Count; i++)
         {
@@ -399,24 +440,24 @@ public sealed class SchemeRepository(IDbConnectionFactory connectionFactory) : I
                 category.CategoryItemId = Guid.NewGuid();
             }
 
-            if (!existingCategoryIds.Contains(category.CategoryItemId))
+            if (!storedCategories.TryGetValue(category.CategoryItemId, out var storedCategory))
             {
                 await db.ExecuteAsync(
                     "EXEC dbo.spiCategoryItem @CategoryItemId = @CategoryItemId, @CategoryItemTypeId = @CategoryItemTypeId, @TestId = @TestId, @Order = @Order",
                     new { category.CategoryItemId, category.CategoryItemTypeId, category.TestId, category.Order });
             }
-            else
+            else if (storedCategory.Order != category.Order)
             {
                 await db.ExecuteAsync(
                     "EXEC dbo.spuCategoryItem @CategoryItemId = @CategoryItemId, @Order = @Order",
                     new { category.CategoryItemId, category.Order });
             }
 
-            await SaveCriteriaAsync(db, category, existingCriterionIds);
+            await SaveCriteriaAsync(db, category, storedCriteria);
         }
     }
 
-    private static async Task SaveCriteriaAsync(Db db, SchemeCategoryItem category, HashSet<Guid> existingCriterionIds)
+    private static async Task SaveCriteriaAsync(Db db, SchemeCategoryItem category, Dictionary<Guid, SchemeCriterionItem> storedCriteria)
     {
         for (var j = 0; j < category.Criteria.Count; j++)
         {
@@ -428,13 +469,13 @@ public sealed class SchemeRepository(IDbConnectionFactory connectionFactory) : I
                 criterion.CriterionItemId = Guid.NewGuid();
             }
 
-            if (!existingCriterionIds.Contains(criterion.CriterionItemId))
+            if (!storedCriteria.TryGetValue(criterion.CriterionItemId, out var storedCriterion))
             {
                 await db.ExecuteAsync(
                     "EXEC dbo.spiCriterionItem @CriterionItemId = @CriterionItemId, @CriterionItemTypeId = @CriterionItemTypeId, @CategoryItemId = @CategoryItemId, @Order = @Order",
                     new { criterion.CriterionItemId, criterion.CriterionItemTypeId, criterion.CategoryItemId, criterion.Order });
             }
-            else
+            else if (storedCriterion.Order != criterion.Order)
             {
                 await db.ExecuteAsync(
                     "EXEC dbo.spuCriterionItem @CriterionItemId = @CriterionItemId, @Order = @Order",
@@ -444,9 +485,15 @@ public sealed class SchemeRepository(IDbConnectionFactory connectionFactory) : I
     }
 
     // The insert and update SQL are complete literal command texts supplied by the caller - this
-    // method only chooses between them, so there is no dynamically built SQL to flag.
-    private static async Task UpsertAsync(Db db, bool isNew, string insertSql, string updateSql, Func<object> parameters) =>
-        await db.ExecuteAsync(isNew ? insertSql : updateSql, parameters());
+    // method only chooses between them, so there is no dynamically built SQL to flag. A stored row
+    // that has not changed is not written.
+    private static async Task UpsertAsync(Db db, bool isNew, bool isChanged, string insertSql, string updateSql, Func<object> parameters)
+    {
+        if (isNew || isChanged)
+        {
+            await db.ExecuteAsync(isNew ? insertSql : updateSql, parameters());
+        }
+    }
 
     private static async Task DeleteRemovedAsync(Db db, CoreScheme scheme, IList<SchemeTest> existingTests)
     {

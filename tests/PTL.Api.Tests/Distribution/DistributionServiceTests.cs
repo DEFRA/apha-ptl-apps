@@ -83,6 +83,58 @@ public class DistributionServiceTests
     }
 
     [Fact]
+    public async Task SaveMonthlyDistributionScheduleAsync_RowsMatchingTheStoredValues_AreNotWritten()
+    {
+        var unchangedId = Guid.NewGuid();
+        var editedId = Guid.NewGuid();
+        var cancelledId = Guid.NewGuid();
+        var repository = new FakeDistributionRepository();
+        MonthlyDistributionSchemeEntity Stored(Guid id) => new()
+        {
+            MonthlyDistributionSchemeId = id,
+            DistributionDate = new DateTime(2026, 4, 1),
+            OverseasPostingDate = new DateTime(2026, 4, 1),
+            DeadlineDate = new DateTime(2026, 4, 5),
+            ResultsIssueTargetDate = new DateTime(2026, 4, 10),
+        };
+        repository.Schedules[(2026, 4)] = (Guid.NewGuid(), [Stored(unchangedId), Stored(editedId), Stored(cancelledId)]);
+        var service = new DistributionService(repository);
+
+        var outcome = await service.SaveMonthlyDistributionScheduleAsync(2026, 4,
+        [
+            new(unchangedId, new DateTime(2026, 4, 1), new DateTime(2026, 4, 1), new DateTime(2026, 4, 5), new DateTime(2026, 4, 10), false),
+            new(editedId, new DateTime(2026, 4, 1), new DateTime(2026, 4, 1), new DateTime(2026, 4, 6), new DateTime(2026, 4, 10), false),
+            new(cancelledId, new DateTime(2026, 4, 1), new DateTime(2026, 4, 1), new DateTime(2026, 4, 5), new DateTime(2026, 4, 10), true),
+        ]);
+
+        Assert.True(outcome.Success);
+        Assert.Equal([editedId, cancelledId], repository.UpdatedSchemes.Select(s => s.MonthlyDistributionSchemeId));
+    }
+
+    [Fact]
+    public async Task SaveMonthlyDistributionScheduleAsync_InvalidUnchangedRow_StillBlocksTheWholeSave()
+    {
+        var invalidId = Guid.NewGuid();
+        var editedId = Guid.NewGuid();
+        var repository = new FakeDistributionRepository();
+        repository.Schedules[(2026, 4)] = (Guid.NewGuid(),
+        [
+            new MonthlyDistributionSchemeEntity { MonthlyDistributionSchemeId = invalidId, DeadlineDate = new DateTime(2026, 3, 30) },
+            new MonthlyDistributionSchemeEntity { MonthlyDistributionSchemeId = editedId },
+        ]);
+        var service = new DistributionService(repository);
+
+        var outcome = await service.SaveMonthlyDistributionScheduleAsync(2026, 4,
+        [
+            new(invalidId, new DateTime(2026, 4, 1), new DateTime(2026, 4, 1), new DateTime(2026, 3, 30), new DateTime(2026, 4, 10), false),
+            new(editedId, new DateTime(2026, 4, 1), new DateTime(2026, 4, 1), new DateTime(2026, 4, 5), new DateTime(2026, 4, 10), false),
+        ]);
+
+        Assert.False(outcome.Success);
+        Assert.Empty(repository.UpdatedSchemes);
+    }
+
+    [Fact]
     public async Task SaveMonthlyDistributionScheduleAsync_RowForUnknownScheme_IsSkipped()
     {
         var knownSchemeId = Guid.NewGuid();

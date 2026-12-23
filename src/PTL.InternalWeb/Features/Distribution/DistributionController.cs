@@ -136,6 +136,7 @@ public sealed partial class DistributionController(
         if (!ModelState.IsValid)
         {
             ApplyScheduleRedisplayContext(model, year, monthId);
+            await RehydrateScheduleDisplayAsync(model, year, monthId, cancellationToken);
             return View(model);
         }
 
@@ -164,6 +165,7 @@ public sealed partial class DistributionController(
             }
 
             ApplyScheduleRedisplayContext(model, year, monthId);
+            await RehydrateScheduleDisplayAsync(model, year, monthId, cancellationToken);
             return View(model);
         }
 
@@ -191,11 +193,13 @@ public sealed partial class DistributionController(
     [ValidateAntiForgeryToken]
 #pragma warning disable S6967
     [Authorize(Policy = PtlPolicies.Scheduling)]
-    public IActionResult ToggleCancelled(int year, int monthId, Guid schemeId, MonthlyDistributionScheduleViewModel model, string? confirmation)
+    public async Task<IActionResult> ToggleCancelled(
+        int year, int monthId, Guid schemeId, MonthlyDistributionScheduleViewModel model, string? confirmation, CancellationToken cancellationToken = default)
 #pragma warning restore S6967
     {
         ModelState.Clear();
         ViewData[BreadcrumbRouteValues.Action] = nameof(Schedule);
+        await RehydrateScheduleDisplayAsync(model, year, monthId, cancellationToken);
         var row = model.Schemes.FirstOrDefault(s => s.MonthlyDistributionSchemeId == schemeId);
         if (row is not null && !ConfirmationFlow.IsConfirmed(confirmation) && !ConfirmationFlow.IsCancelled(confirmation))
         {
@@ -216,6 +220,40 @@ public sealed partial class DistributionController(
 
         ApplyScheduleRedisplayContext(model, year, monthId);
         return View(nameof(Schedule), model);
+    }
+
+    // The form posts only each row's id, dates and Cancelled flag; the rest of what a row shows is read
+    // again and laid over the posted rows, which keep their unsaved dates and Cancel/Commence state.
+    private async Task RehydrateScheduleDisplayAsync(MonthlyDistributionScheduleViewModel model, int year, int monthId, CancellationToken cancellationToken)
+    {
+        if (model.Schemes.Count == 0)
+        {
+            return;
+        }
+
+        var schedule = await distributionApiClient.GetScheduleAsync(year, monthId, cancellationToken);
+        if (schedule is null)
+        {
+            return;
+        }
+
+        var current = schedule.Schemes.DistinctBy(s => s.MonthlyDistributionSchemeId).ToDictionary(s => s.MonthlyDistributionSchemeId);
+        foreach (var row in model.Schemes)
+        {
+            if (!current.TryGetValue(row.MonthlyDistributionSchemeId, out var scheme))
+            {
+                continue;
+            }
+
+            row.SchemeIdentifier = scheme.SchemeIdentifier;
+            row.SchemeName = scheme.SchemeName;
+            row.DistributionReferenceFull = scheme.DistributionReferenceFull;
+            row.IsAsAvailable = scheme.IsAsAvailable;
+            row.ParticipantCount = scheme.ParticipantCount;
+            row.TotalSetsOfSamplesRequired = scheme.TotalSetsOfSamplesRequired;
+            row.HasSampleNumbersDefined = scheme.HasSampleNumbersDefined;
+            row.HasIntendedResults = scheme.HasIntendedResults;
+        }
     }
 
     // Re-applies the page context the form never posts back - legacy reads the month/year from

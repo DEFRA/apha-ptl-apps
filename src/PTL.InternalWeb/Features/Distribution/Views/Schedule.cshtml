@@ -33,15 +33,7 @@
         {
             var scheme = Model.Schemes[i];
             <input type="hidden" asp-for="Schemes[i].MonthlyDistributionSchemeId" />
-            <input type="hidden" asp-for="Schemes[i].SchemeIdentifier" />
-            <input type="hidden" asp-for="Schemes[i].SchemeName" />
-            <input type="hidden" asp-for="Schemes[i].DistributionReferenceFull" />
             <input type="hidden" asp-for="Schemes[i].IsCancelled" />
-            <input type="hidden" asp-for="Schemes[i].IsAsAvailable" />
-            <input type="hidden" asp-for="Schemes[i].ParticipantCount" />
-            <input type="hidden" asp-for="Schemes[i].TotalSetsOfSamplesRequired" />
-            <input type="hidden" asp-for="Schemes[i].HasSampleNumbersDefined" />
-            <input type="hidden" asp-for="Schemes[i].HasIntendedResults" />
 
             <div class="govuk-!-margin-bottom-6 govuk-!-padding-bottom-4" style="border-bottom: 1px solid #b1b4b6;">
                 <h2 class="govuk-heading-m govuk-!-margin-bottom-2">

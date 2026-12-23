@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PTL.ApiClient;
+using PTL.ApiClient.Distribution;
 using PTL.Contracts.Invoice;
 using PTL.InternalWeb.Tests.TestSupport;
 
@@ -27,6 +28,8 @@ public class ConfirmationPageRenderTests : IClassFixture<WebApplicationFactory<P
             {
                 services.RemoveAll<IInvoiceApiClient>();
                 services.AddSingleton<IInvoiceApiClient>(_invoices);
+                services.RemoveAll<IDistributionApiClient>();
+                services.AddSingleton<IDistributionApiClient>(new FakeDistributionApiClient());
             }));
 
     private static string MainContent(string html) => Regex.Match(html, "<main.*?</main>", RegexOptions.Singleline).Value;
