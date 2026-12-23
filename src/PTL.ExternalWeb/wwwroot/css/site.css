@@ -1,5 +1,12 @@
 /* Shared layout styling */
 
+/* A long unbroken string (e.g. an email address used as the display name in the Home "Welcome" heading) wraps
+   instead of pushing the page wider than the viewport at 400% zoom (WCAG 1.4.10). Inherited by all page content;
+   break-word only splits a word that cannot fit on a line of its own, so normal text and table layout are unchanged. */
+#main-content {
+  overflow-wrap: break-word;
+}
+
 /* Sign out must be a form post for CSRF protection; reset button chrome so it reads as a service navigation link */
 .app-signout-form {
   display: inline;
